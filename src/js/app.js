@@ -213,28 +213,32 @@ mentors:()=>!MENTORS.length?soonPage("Mentors","leadership"):`${pageHero("Mentor
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const ERRS={email:"Please enter a valid email address.",url:"Please enter a full link starting with https://",chips:"Please choose at least one.",choice:"Please choose one.",check:"Please tick this box.",text:"This is required.",textarea:"This is required.",tel:"Please enter a phone number."};
 function fieldHtml(fid,f,opt={}){
+  if(f.t==="head")return `<h3 class="fhead">${f.l}</h3>`;
   if(f.t==="more")return `<details class="more"><summary>${f.l} <span class="opt">Optional</span></summary><div class="fgrid">${f.f.map(x=>fieldHtml(fid,x,{...opt,inMore:1})).join("")}</div></details>`;
   const id=`${fid}-${f.n}`,when=f.when?` data-when="${f.when[0]}:${f.when[1]}"`:"",tag=f.req?(f.hint&&f.hint!=="Optional"?`<span class="opt">${f.hint}</span>`:""):`<span class="opt">${f.hint||"Optional"}</span>`;
   const err=`<p class="ferr" id="${id}-e" hidden>${ERRS[f.t]||ERRS.text}</p>`;
   if(f.t==="chips"||f.t==="choice"){
     const opts=f.from?(opt[f.from]||[]):f.o;if(!opts.length)return "";
     const type=f.t==="chips"?"checkbox":"radio";
-    return `<fieldset class="fld full" data-f="${f.n}"${when}${f.req?' data-req="1"':""}><legend>${f.l} ${tag}</legend><div class="chips${type==="radio"?" one":""}">${opts.map(o=>`<label class="chip"><input type="${type}" name="${f.n}" value="${esc(o[0])}"><span>${o[1]}</span></label>`).join("")}</div>${err}</fieldset>`}
-  if(f.t==="check")return `<div class="fld full" data-f="${f.n}"${when}><label class="chk"><input type="checkbox" id="${id}" name="${f.n}" value="yes"${f.req?" required":""}><span>${f.l}</span></label>${err}</div>`;
+    return `<fieldset class="fld full" data-f="${f.n}"${when}${f.req?' data-req="1"':""}><legend>${f.l} ${tag}</legend><div class="chips${type==="radio"?" one":""}">${opts.map(o=>`<label class="chip"><input type="${type}" name="${f.n}" value="${esc(o[0])}"${f.def===o[0]?" checked":""}><span>${o[1]}</span></label>`).join("")}</div>${err}</fieldset>`}
+  if(f.t==="check"){if(f.from&&!opt[f.from])return "";return `<div class="fld full" data-f="${f.n}"${when}><label class="chk"><input type="checkbox" id="${id}" name="${f.n}" value="yes"${f.req?" required":""}${f.on?" checked":""}><span>${f.from?opt[f.from]:f.l}</span></label>${err}</div>`}
+  if(f.t==="people"){
+    const row=i=>`<div class="prow"><input aria-label="Teammate ${i} name" data-k="name" placeholder="Name" maxlength="100" autocomplete="off"><input aria-label="Teammate ${i} email" data-k="email" type="email" inputmode="email" placeholder="Email" maxlength="160" autocomplete="off"><input aria-label="Teammate ${i} college or role" data-k="org" placeholder="College or role" maxlength="120" autocomplete="off"><button type="button" class="prm" aria-label="Remove teammate ${i}">×</button></div>`;
+    return `<fieldset class="fld full pfield" data-f="${f.n}"${when}${f.req?' data-req="1"':""} data-max="${f.max||3}"><legend>${f.l} ${tag}</legend><div class="prows">${row(1)}</div><button type="button" class="addp">+ Add a teammate</button><p class="ferr" id="${id}-e" hidden>Add each teammate's name and a valid email.</p></fieldset>`}
   const common=`id="${id}" name="${f.n}"${f.req?" required":""}${f.max?` maxlength="${f.max}"`:""}${f.ac?` autocomplete="${f.ac}"`:""}${f.ph?` placeholder="${esc(f.ph)}"`:(f.t==="url"?' placeholder="https://"':"")} aria-describedby="${id}-e"`;
   const ctl=f.t==="textarea"?`<textarea ${common} rows="${f.rows||3}"></textarea>`:`<input type="${f.t==="text"?"text":f.t}" ${common}${f.t==="email"?' inputmode="email"':f.t==="url"?' inputmode="url"':""}>`;
   return `<div class="fld${f.half?" half":" full"}" data-f="${f.n}"${when}><label for="${id}" data-l="${esc(f.l)}">${f.l} ${tag}</label>${ctl}${err}</div>`;
 }
 function formHtml(key,opt={}){
   const F=FORMS[key];
-  return `<form class="cform" id="f-${key}" data-form="${key}" novalidate><div class="fgrid">${F.fields.map(f=>fieldHtml(key,f,opt)).join("")}</div>
+  return `<form class="cform" id="f-${key}" data-form="${key}"${opt.project?` data-project="${esc(opt.project)}"`:""} novalidate><div class="fgrid">${F.fields.map(f=>fieldHtml(key,f,opt)).join("")}</div>
 <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true"><div class="ts"></div>
 <p class="ferr fsend" role="alert" hidden></p>
 <div class="jacts"><button class="btn btn-primary fsubmit" type="submit"><span>${F.submit}</span>${ARR}</button></div>
 <p class="fnote">${F.note?F.note+" ":""}We use your details only to contact you about Clean Energy Forum. We never sell or share them.</p></form>
 <div class="jdone" hidden tabindex="-1"><div class="tick"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
 <h2 class="jdone-t">Thank you.</h2><p>${F.done}</p>
-<div class="jacts">${key!=="apply"&&CONFIG.whatsappUrl?`<a class="btn btn-primary" href="${CONFIG.whatsappUrl}" target="_blank" rel="noopener">Join our WhatsApp community${ARR}</a>`:""}${key!=="apply"?`<button class="btn${CONFIG.whatsappUrl?"":" btn-primary"}" type="button" data-share>Invite someone</button><a class="btn btn-ghost" href="/">Back to the home page</a>`:`<button class="btn btn-primary" type="button" data-close>Done</button>`}</div></div>`;
+<div class="jacts">${key!=="apply"&&CONFIG.whatsappUrl?`<a class="btn btn-primary" href="${CONFIG.whatsappUrl}" target="_blank" rel="noopener">Join our WhatsApp community${ARR}</a>`:""}${key!=="apply"?`<button class="btn${CONFIG.whatsappUrl?"":" btn-primary"}" type="button" data-share>Invite someone</button><a class="btn btn-ghost" href="/">Back to the home page</a>`:`<a class="btn btn-primary" href="/research/">See all projects</a><button class="btn" type="button" data-share data-url="${location.href.split("#")[0]}">Invite a friend to apply</button>`}</div></div>`;
 }
 const PATHKEYS=["community","mentor","partner","support"];
 P.join=()=>`<section class="phero jhero cells"><div class="wrap"><h1 data-split>${JOINPAGE.title}</h1><p class="phero-sub">${JOINPAGE.lead}</p></div></section>
@@ -253,7 +257,7 @@ function detail(p){
   const row=(k,v)=>has(v)?`<div><dt>${k}</dt><dd>${Array.isArray(v)?`<ul>${v.map(t=>`<li>${t}</li>`).join("")}</ul>`:v}</dd></div>`:"";
   const apply=open?`<div class="apply"><p class="state"><i class="st open"></i>Open for applications</p>
 <dl>${p.closes?`<dt>Closes</dt><dd>${fmtDate(p.closes)}</dd>`:""}${p.spots!=null?`<dt>Spots</dt><dd>${p.spots}</dd>`:""}${p.commit?`<dt>Time</dt><dd>${p.commit}</dd>`:""}${has(p.skills)?`<dt>Skills</dt><dd><span class="chips">${p.skills.map(s=>`<em>${s}</em>`).join("")}</span></dd>`:""}</dl>
-<button type="button" class="btn btn-primary" data-action="apply" data-apply="${p.slug}">Apply solo or as a team</button></div>`
+<a class="btn btn-primary" href="#apply">Apply solo or as a team</a><button type="button" class="btn btn-ghost" data-share data-url="${SITE+urlOf("p-"+p.slug)}?ref=share" data-text="${esc(p.title)}: open for applications at Clean Energy Forum.">Share this project</button></div>`
   :`<div class="apply"><p class="state" style="margin:0"><i class="st done"></i>${p.state==="Closed"?"Applications closed":p.state}</p></div>`;
   return `
 <section class="p-hero"><div class="wrap">
@@ -274,7 +278,7 @@ ${has(p.mile)?`<section class="chap"><h2>Progress</h2><ol class="mile" data-draw
 ${p.outcome?`<section class="chap"><h2>Outcome</h2><p>${p.outcome}</p></section>`:""}
 ${has(p.outputs)?`<section class="chap"><h2>Outputs</h2><ul class="rows">${p.outputs.map(o=>`<li>${o[0]}<em>${o[1]}</em></li>`).join("")}</ul></section>`:""}
 ${has(p.links)?`<section class="chap"><h2>Links</h2><ul class="rows">${p.links.map(l=>`<li><a href="${l[1]}" target="_blank" rel="noopener">${l[0]}</a><span class="ext">Open ↗</span></li>`).join("")}</ul></section>`:""}
-${open?`<button type="button" class="btn btn-primary" data-action="apply" data-apply="${p.slug}">Apply solo or as a team</button>`:""}
+${open?`<section class="chap apply-sec" id="apply" data-slug="${p.slug}"><h2>Apply</h2><p class="apply-lead">Takes about 5 minutes. ${p.closes?`Applications close on ${fmtDate(p.closes)}.`:""}</p><div class="jcard">${formHtml("apply",{project:p.title,parts:(p.parts||[]).map(x=>[x[0],`<b>${x[0]}</b> ${x[1]}${x[2]?` <em>${x[2]}</em>`:""}`]),skills:(p.skills||[]).map(s=>[s,s]),commit:p.commit?`I can give ${p.commit}.`:"I can give the time this project needs.",terms:p.terms||""})}</div></section>`:""}
 </article></div>
 ${PROBLEMS.length>1?`<a class="next" href="${urlOf("p-"+n.slug)}"><div class="section"><div class="wrap"><b>${n.title}</b><span class="btn btn-ghost">Next project${ARR}</span></div></div></a>`:""}`;
 }
@@ -391,6 +395,7 @@ function enhance(root){
   fillLive(root);
   markApplied();
   initJoin(root);
+  $$("form.cform[data-form=apply]",root).forEach(f=>bindForm(f,{onDone:()=>{const s=f.closest("[data-slug]")?.dataset.slug;if(s)store.push("cef-applied",s)}}));
 }
 /* keeps the email address and external-link labels correct everywhere, from one source */
 function fillLive(root=document){
@@ -526,27 +531,13 @@ function toast(msg){
    email app opens with the application already written, addressed to the contact email. */
 const store={get(k){try{return JSON.parse(localStorage.getItem(k)||"[]")}catch(e){return[]}},push(k,v){try{localStorage.setItem(k,JSON.stringify([...store.get(k),v]))}catch(e){}}};
 const newId=()=>(window.crypto&&crypto.randomUUID)?crypto.randomUUID():String(Date.now());
-const adlg=$("#adlg");
-function closeModal(d){
-  if(reduce||!d.open){d.close();return}
-  d.classList.add("out");
-  d.addEventListener("animationend",()=>{d.classList.remove("out");d.close()},{once:true});
-}
-adlg.addEventListener("cancel",e=>{e.preventDefault();closeModal(adlg)});
-adlg.addEventListener("click",e=>{if(e.target===adlg)closeModal(adlg)});
-adlg.addEventListener("click",e=>{if(e.target.closest("[data-close]"))closeModal(adlg)});
-function markApplied(){$$("[data-apply]").forEach(b=>{const done=store.get("cef-applied").includes(b.dataset.apply);b.disabled=done;if(done)b.textContent="Application sent"})}
-function openApply(slug){
-  const p=PROBLEMS.find(x=>x.slug===slug);if(!p)return;
-  if(!isOpen(p)){toast("Applications are closed.");return}
-  if(store.get("cef-applied").includes(slug)){toast("You have already applied from this device.");return}
-  $("#aTitle").textContent=p.title;
-  $("#aBody").innerHTML=formHtml("apply",{parts:(p.parts||[]).map(x=>[x[0],`<b>${x[0]}</b> ${x[1]}${x[2]?` <em>${x[2]}</em>`:""}`])});
-  bindForm($("#f-apply"),{extra:{project:p.title},onDone:()=>{store.push("cef-applied",p.slug);markApplied()}});
-  adlg.showModal();
-}
+function markApplied(){$$("form[data-project]").forEach(f=>{const slug=f.closest("[data-slug]")?.dataset.slug;if(slug&&store.get("cef-applied").includes(slug)&&!f.querySelector(".applied"))f.insertAdjacentHTML("afterbegin",`<p class="applied">You have already applied from this device. Applying again updates your details.</p>`)})}
 /* ═════════ FORM BEHAVIOUR ═════════ */
 let navQ="";
+const ls={get(k){try{return JSON.parse(localStorage.getItem(k)||"null")}catch(e){return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+/* where a visitor came from (?ref=qr, ?ref=whatsapp ...) is kept for the visit, so it reaches the sheet even after browsing */
+(()=>{try{const r=new URLSearchParams(location.search).get("ref");if(r)sessionStorage.setItem("cef-ref",r.slice(0,40))}catch(e){}})();
+const refNow=()=>{try{return sessionStorage.getItem("cef-ref")||""}catch(e){return ""}};
 function loadTurnstile(cb){
   if(!CONFIG.turnstileSiteKey)return;
   if(window.turnstile){cb&&cb();return}
@@ -571,33 +562,54 @@ function bindForm(f,{extra={},onDone}={}){
   if(!f||f.dataset.bound)return;f.dataset.bound=1;
   const key=f.dataset.form,F=FORMS[key],fields=flatFields(F.fields);let t0=Date.now();
   const box=n=>f.querySelector(`[data-f="${n}"]`);
+  const slug=f.closest("[data-slug]")?.dataset.slug||"";const DK=`cef-draft-${key}${slug?"-"+slug:""}`;
   const vals=n=>$$(`[name="${n}"]:checked`,f).map(i=>i.value);
-  const visible=fd=>!fd.when||vals(fd.when[0]).includes(fd.when[1]);
-  const sync=()=>{fields.forEach(fd=>{const b=box(fd.n);if(!b)return;const v=visible(fd);b.hidden=!v;$$("input,textarea",b).forEach(i=>i.disabled=!v)});
+  const visible=fd=>!fd.when||(fd.when[1]==="*"?vals(fd.when[0]).length>0:vals(fd.when[0]).includes(fd.when[1]));
+  const sync=()=>{fields.forEach(fd=>{const b=box(fd.n);if(!b)return;const v=visible(fd);b.hidden=!v;$$("input,textarea",b).forEach(i=>i.disabled=!v);
+      if(fd.notSame){const same=vals(fd.notSame)[0];$$("input",b).forEach(i=>{const hide=i.value===same;i.closest(".chip").hidden=hide;if(hide)i.checked=false})}});
     fields.filter(fd=>fd.prompt).forEach(fd=>{const b=box(fd.n);if(!b)return;const pick=vals(fd.prompt.field)[0];const lab=$("label",b);const txt=(pick&&fd.prompt.map[pick])||fd.l;lab.innerHTML=`${txt} ${fd.req?"":'<span class="opt">Optional</span>'}`})};
   const setErr=(fd,bad)=>{const b=box(fd.n);if(!b)return;const e=$(".ferr",b);if(e)e.hidden=!bad;$$("input,textarea",b).forEach(i=>{if(fd.t!=="chips"&&fd.t!=="choice")i.setAttribute("aria-invalid",bad?"true":"false")});b.classList.toggle("bad",bad)};
+  const people=b=>$$(".prow",b).map(r=>({name:$('[data-k=name]',r).value.trim(),email:$('[data-k=email]',r).value.trim(),org:$('[data-k=org]',r).value.trim()})).filter(x=>x.name||x.email||x.org);
   const check=fd=>{const b=box(fd.n);if(!b||b.hidden)return true;
+    if(fd.t==="people"){const ps=people(b);if(fd.req&&!ps.length)return false;return ps.every(x=>x.name&&/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(x.email))}
     if(fd.t==="chips"||fd.t==="choice")return !fd.req||vals(fd.n).length>0;
     const i=$("input,textarea",b);if(fd.t==="check")return !fd.req||i.checked;
     const v=i.value.trim();if(fd.req&&!v)return false;if(!v)return true;
     if(fd.t==="email")return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);if(fd.t==="url")return /^https?:\/\/\S+\.\S+/i.test(v);return true};
+  f.addEventListener("click",e=>{
+    const add=e.target.closest(".addp"),rm=e.target.closest(".prm");if(!add&&!rm)return;
+    const b=e.target.closest(".pfield"),rows=$(".prows",b),max=+b.dataset.max;
+    if(add&&rows.children.length<max){const r=rows.firstElementChild.cloneNode(true);$$("input",r).forEach(i=>i.value="");const n=rows.children.length+1;$$("[aria-label]",r).forEach(x=>x.setAttribute("aria-label",x.getAttribute("aria-label").replace(/\d+/,n)));rows.appendChild(r);$("input",r).focus()}
+    if(rm){const r=rm.closest(".prow");if(rows.children.length>1)r.remove();else $$("input",r).forEach(i=>i.value="")}
+    add&&(add.hidden=rows.children.length>=max);$(".addp",b).hidden=rows.children.length>=max;
+  });
   f.addEventListener("change",e=>{sync();const fd=fields.find(x=>x.n===e.target.name);if(fd&&box(fd.n).classList.contains("bad"))setErr(fd,!check(fd))});
-  f.addEventListener("input",e=>{const fd=fields.find(x=>x.n===e.target.name);if(fd&&box(fd.n).classList.contains("bad"))setErr(fd,!check(fd))});
+  f.addEventListener("input",e=>{const pb=e.target.closest(".pfield");if(pb&&pb.classList.contains("bad")){const fd=fields.find(x=>x.n===pb.dataset.f);setErr(fd,!check(fd))}const fd=fields.find(x=>x.n===e.target.name);if(fd&&box(fd.n).classList.contains("bad"))setErr(fd,!check(fd))});
   f.addEventListener("focusout",e=>{const fd=fields.find(x=>x.n===e.target.name);if(fd&&["email","url"].includes(fd.t)&&e.target.value)setErr(fd,!check(fd))});
   const arm=()=>loadTurnstile(()=>tsRender(f));f.addEventListener("focusin",arm,{once:true});f.addEventListener("pointerdown",arm,{once:true});
   f.prefill=q=>{fields.forEach(fd=>{const v=q.get(fd.n);if(v==null)return;
     if(fd.t==="chips"||fd.t==="choice")v.split(",").forEach(x=>{const i=f.querySelector(`[name="${fd.n}"][value="${CSS.escape(x)}"]`);if(i)i.checked=true});
     else{const i=f.querySelector(`[name="${fd.n}"]`);if(i&&fd.t!=="check")i.value=v.slice(0,fd.max||200)}});sync()};
   f.reset2=()=>{f.reset();t0=Date.now();fields.forEach(fd=>setErr(fd,false));$(".fsend",f).hidden=true;const s=$(".fsubmit",f);s.disabled=false;$("span",s).textContent=F.submit;f.hidden=false;const d=f.nextElementSibling;d.hidden=true;sync()};
+  /* drafts: answers are kept on this device while typing, so a closed tab or a slow network never loses them */
+  const snap=()=>{const o={};$$("input[name],textarea[name]",f).forEach(i=>{if(i.name==="website")return;if(i.type==="checkbox"||i.type==="radio"){if(i.checked)(o[i.name]=o[i.name]||[]).push(i.value)}else if(i.value)o[i.name]=i.value});
+    $$(".pfield",f).forEach(b=>{o["__"+b.dataset.f]=people(b)});return o};
+  const restore=o=>{if(!o)return;$$("input[name],textarea[name]",f).forEach(i=>{if(!(i.name in o))return;if(i.type==="checkbox"||i.type==="radio")i.checked=[].concat(o[i.name]).includes(i.value);else i.value=o[i.name]});
+    $$(".pfield",f).forEach(b=>{const ps=o["__"+b.dataset.f]||[];const rows=$(".prows",b);ps.forEach((x,k)=>{if(k>0&&rows.children.length<+b.dataset.max){const r=rows.firstElementChild.cloneNode(true);rows.appendChild(r)}const r=rows.children[k];if(!r)return;$('[data-k=name]',r).value=x.name||"";$('[data-k=email]',r).value=x.email||"";$('[data-k=org]',r).value=x.org||""})})};
+  let dt;const save=()=>{clearTimeout(dt);dt=setTimeout(()=>ls.set(DK,snap()),400)};
+  restore(ls.get(DK));
+  /* details people gave on any earlier form on this device are filled in for them */
+  const me=ls.get("cef-me")||{};[["name","name"],["email","email"],["phone","phone"],["org","org"]].forEach(([n,k])=>{const i=f.querySelector(`input[name="${n}"]`);if(i&&!i.value&&me[k])i.value=me[k]});
+  f.addEventListener("input",save);f.addEventListener("change",save);
   sync();
   f.addEventListener("submit",async e=>{
     e.preventDefault();
     const send=$(".fsubmit",f),err=$(".fsend",f);err.hidden=true;
     let first=null;fields.forEach(fd=>{const ok=check(fd);setErr(fd,!ok);if(!ok&&!first)first=box(fd.n)});
-    if(first){const d=first.closest("details");if(d)d.open=true;const i=$("input,textarea",first);i&&i.focus();first.scrollIntoView({block:"center",behavior:reduce?"auto":"smooth"});return}
-    const rec={kind:key,...extra,website:f.website.value,t:Date.now()-t0,page:location.pathname+location.search};
+    if(first){const d=first.closest("details");if(d)d.open=true;const i=first.classList.contains("pfield")?$$("input",first).find(x=>!x.value)||$("input",first):$("input,textarea",first);i&&i.focus();first.scrollIntoView({block:"center",behavior:reduce?"auto":"smooth"});return}
+    const rec={kind:key,ref:refNow(),...(f.dataset.project?{project:f.dataset.project}:{}),...extra,website:f.website.value,t:Date.now()-t0,page:location.pathname+location.search};
     fields.forEach(fd=>{const b=box(fd.n);if(!b||b.hidden)return;
-      if(fd.t==="chips")rec[fd.n]=vals(fd.n);else if(fd.t==="choice")rec[fd.n]=vals(fd.n)[0]||"";else if(fd.t==="check")rec[fd.n]=$("input",b).checked;else rec[fd.n]=$("input,textarea",b).value.trim()});
+      if(fd.t==="people")rec[fd.n]=people(b);else if(fd.t==="chips")rec[fd.n]=vals(fd.n);else if(fd.t==="choice")rec[fd.n]=vals(fd.n)[0]||"";else if(fd.t==="check")rec[fd.n]=$("input",b).checked;else rec[fd.n]=$("input,textarea",b).value.trim()});
     const tsEl=$(".ts",f);
     send.disabled=true;$("span",send).textContent="Sending…";
     if(CONFIG.turnstileSiteKey){   /* wait briefly for the invisible spam check to finish if someone was very quick */
@@ -607,6 +619,7 @@ function bindForm(f,{extra={},onDone}={}){
     }
     try{
       await postForm(rec);
+      ls.set(DK,null);clearTimeout(dt);ls.set("cef-me",{...(ls.get("cef-me")||{}),...Object.fromEntries(["name","email","phone","org"].filter(k=>rec[k]).map(k=>[k,rec[k]]))});
       f.hidden=true;const d=f.nextElementSibling;const first=(rec.name||"").split(/\s+/)[0];$(".jdone-t",d).textContent=first?`Thank you, ${first}.`:"Thank you.";
       if(key==="community")$(".jdone-t",d).textContent=first?`You are in, ${first}.`:"You are in.";
       d.hidden=false;d.focus({preventScroll:true});
@@ -642,7 +655,7 @@ function initJoin(root){
 }
 document.addEventListener("click",async e=>{
   const s=e.target.closest("[data-share]");if(!s)return;
-  const data={title:"Clean Energy Forum",text:"Join Clean Energy Forum, an open community for anyone interested in clean energy.",url:CONFIG.siteUrl+"/join/"};
+  const data={title:"Clean Energy Forum",text:s.dataset.text||"Join Clean Energy Forum, an open community for anyone interested in clean energy.",url:s.dataset.url||CONFIG.siteUrl+"/join/?ref=share"};
   try{if(navigator.share){await navigator.share(data);return}await navigator.clipboard.writeText(data.url);toast("Link copied. Share it anywhere.")}catch(x){}
 });
 
@@ -654,8 +667,6 @@ document.addEventListener("click",e=>{
     const t=tokOf(a.pathname);
     if(t&&isRoute(t)){e.preventDefault();navQ=a.search;navigate(t);return}
   }
-  const ap=e.target.closest("[data-apply]");
-  if(ap){openApply(ap.dataset.apply);return}
   if(!e.target.closest("#mp"))closeMenu();
 });
 

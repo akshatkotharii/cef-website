@@ -14,14 +14,14 @@
 <meta id="m-ogu" property="og:url" content="{{URL}}">
 <meta id="m-ogt" property="og:title" content="{{TITLE}}">
 <meta id="m-ogd" property="og:description" content="{{DESC}}">
-<meta property="og:image" content="{{SITE}}/img/og-image.png">
+<meta property="og:image" content="{{SITE}}{{OGIMG}}">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Clean Energy Forum logo on a green background">
+<meta property="og:image:alt" content="{{OGALT}}">
 <meta name="twitter:card" content="summary_large_image">
 <meta id="m-twt" name="twitter:title" content="{{TITLE}}">
 <meta id="m-twd" name="twitter:description" content="{{DESC}}">
-<meta name="twitter:image" content="{{SITE}}/img/og-image.png">
+<meta name="twitter:image" content="{{SITE}}{{OGIMG}}">
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" type="image/png" href="/img/favicon-192.png" sizes="192x192">
 <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
@@ -34,8 +34,8 @@
 <script src="{{APP}}" defer></script>
 <script>try{var m=location.pathname=="/join/"&&location.search.match(/[?&]path=(mentor|partner|support)/);if(m)document.documentElement.dataset.path=m[1]}catch(e){}</script>
 </head>
-<body>
+<body><!--email_off-->
 {{BODY}}
 <script type="application/json" id="cef-data">{}</script>
-</body>
+<!--/email_off--></body>
 </html>

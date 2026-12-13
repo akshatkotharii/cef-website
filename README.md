@@ -29,4 +29,6 @@ This writes the finished site to `dist/`: a real HTML page per address, sitemap 
   - `python3 tests/join_e2e.py` (all four paths in a real browser)
   - `python3 tests/apply_e2e.py` (project applications; build the test site first with `python3 build.py --out dist-test --content tests/content.test.js`)
   - `python3 tests/audit.py` (accessibility, layout and links on every page)
-- Deploying: run `python3 build.py`, then push to GitHub. Cloudflare Pages publishes `dist/` and `functions/`. There is no build step on Cloudflare.
+- Deploying: push to GitHub. The GitHub Action (`.github/workflows/build.yml`) builds `dist/` for you, then Cloudflare Pages publishes it. You can also run `python3 build.py` yourself and push the result.
+- Adding projects: see `HOW-TO-ADD-A-PROJECT.md`.
+- QR codes: `python3 qr/make_qr.py` (needs `pip install qrcode opencv-python-headless`), then `python3 qr/make_card.py`.

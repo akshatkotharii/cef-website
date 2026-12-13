@@ -1,9 +1,9 @@
-import subprocess,time,json,sys,re
+import subprocess,time,json,sys,re,os
 from playwright.sync_api import sync_playwright
 ROOT=sys.argv[1] if len(sys.argv)>1 else "dist"
 srv=subprocess.Popen(["python3","serve.py",ROOT,"8830"]);time.sleep(1.2)
 AXE=open("node_modules/axe-core/axe.min.js").read()
-PAGES=["","research","events","dispatches","community","about","leadership","mentors","nope"]
+PAGES=["","join","research","events","dispatches","community","about","leadership","mentors","nope"]+[x for x in os.environ.get("EXTRA","").split(",") if x]
 issues={}
 def add(k,v):issues.setdefault(k,set()).add(v)
 with sync_playwright() as p:

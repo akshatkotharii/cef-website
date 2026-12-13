@@ -42,6 +42,8 @@ const COPY={
  mile:[["Step one","Done","done"],["Step two","In progress","now"],["Step three","Next",""]],progress:"Where things stand.",
  outcome:"What success looks like.",outputs:[["Dataset","Data"]],links:[["Label","https://example.com"]],
  parts:[["1A","Short name of the part","Beginner","One line on what you build"],["1B","Another part","Intermediate",""]]}
+   terms: one sentence applicants must accept, e.g. "This is a learning project: no paper, credit or recommendation is guaranteed."
+   skills: shown on the page and offered as tick boxes on the form.
    Only slug, title, cat, status and desc are required. Leave out anything you do not have yet (team, progress, outputs...)
    and that section simply does not show. With parts:, applicants pick one part on the form.                          */
 const PROBLEMS=[];
@@ -170,20 +172,30 @@ const FORMS={
    {n:"details",t:"textarea",l:"Anything you would like us to know?",hint:"Optional",max:2000,rows:3}]},
  apply:{
   sheet:"Project applications",title:"Apply to this project",submit:"Send application",
-  done:"Thank you. We will review applications and get back to you by email.",
+  done:"Thank you. Your application is in. We review every application and confirm teams by email.",
+  next:["We review every application after the closing date.","Solo applicants who asked to be matched are grouped into teams.","Everyone hears back by email, with next steps if selected."],
   fields:[
-   {n:"part",t:"choice",l:"Which part would you like to work on?",req:1,from:"parts"},
+   {n:"part",t:"choice",l:"Which part do you want to work on?",req:1,from:"parts"},
+   {n:"part2",t:"choice",l:"Second choice",hint:"Optional",from:"parts",when:["part","*"],notSame:"part"},
+   {t:"head",l:"About you"},
    {n:"name",t:"text",l:"Full name",req:1,ac:"name",max:100,half:1},
    {n:"email",t:"email",l:"Email",req:1,ac:"email",max:160,half:1},
-   {n:"background",t:"text",l:"Your background",req:1,max:160,ph:"Course and year, or your role"},
-   {n:"team",t:"choice",l:"Applying",req:1,o:[["solo","On my own"],["team","As a team of 2 to 4"]]},
-   {n:"match",t:"check",l:"Match me with a team if possible.",when:["team","solo"]},
+   {n:"org",t:"text",l:"College or organisation",req:1,ac:"organization",max:140,half:1},
+   {n:"background",t:"text",l:"Course and year, or role",req:1,max:120,half:1,ph:"B.Tech CSE, 2nd year"},
+   {n:"phone",t:"tel",l:"WhatsApp number",hint:"Recommended, for quick coordination",ac:"tel",max:30},
+   {t:"head",l:"Solo or team"},
+   {n:"team",t:"choice",l:"How are you applying?",req:1,def:"solo",o:[["solo","On my own"],["team","As a team of 2 to 4"]]},
+   {n:"match",t:"check",l:"Match me with a team if possible.",on:1,when:["team","solo"]},
    {n:"teamname",t:"text",l:"Team name",hint:"Optional",max:80,when:["team","team"]},
-   {n:"mates",t:"textarea",l:"Teammates: one per line, name and email",req:1,max:600,rows:3,ph:"Riya Sharma, riya@example.com",when:["team","team"]},
-   {n:"skills",t:"textarea",l:"What can you bring?",req:1,max:800,rows:2},
+   {n:"mates",t:"people",l:"Your teammates",hint:"Up to 3, besides you",req:1,max:3,when:["team","team"]},
+   {t:"head",l:"Your fit"},
+   {n:"skills",t:"chips",l:"Skills you bring",hint:"Choose all that fit",from:"skills"},
+   {n:"bring",t:"textarea",l:"What can you bring to this project?",req:1,max:800,rows:3,ph:"Tools you have used, courses, projects, anything relevant."},
    {n:"why",t:"textarea",l:"Why this project?",req:1,max:1200,rows:3},
-   {n:"link",t:"url",l:"Link to past work",hint:"Optional",ac:"url",max:300},
-   {n:"commit",t:"check",l:"I can give the time this project needs.",req:1}]}
+   {n:"link",t:"url",l:"Link to past work",hint:"Optional: GitHub, portfolio, LinkedIn",ac:"url",max:300},
+   {n:"heard",t:"choice",l:"How did you hear about this?",hint:"Optional",o:[["whatsapp","WhatsApp"],["instagram","Instagram"],["linkedin","LinkedIn"],["friend","A friend"],["college","College or class"],["other","Somewhere else"]]},
+   {n:"commit",t:"check",l:"I can give the time this project needs.",req:1,from:"commit"},
+   {n:"terms",t:"check",l:"I understand the terms of this project.",req:1,from:"terms"}]}
 };
 const JOINPAGE={title:"Join Clean Energy Forum",lead:"There is a place for everyone in clean energy. Pick how you would like to be part of it. Free, and no sign-in."};
 /* Ways to take part: shown on Home and Community. href is a page or an email with the subject already written. */

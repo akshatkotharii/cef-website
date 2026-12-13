@@ -60,7 +60,27 @@ How it works: visitor → form on the website → Cloudflare function (checks th
 - Share the sheet with teammates using the Share button. Never make it public.
 - Keep the 7-day promise for mentors, partners and supporters. It is what makes a company take you seriously.
 
+## Optional: confirmation emails to people who sign up
+The sheet script can send each person a short "we got it" email with next steps.
+1. Replace everything in Apps Script with the latest `apps-script/Code.gs` and click Save.
+2. Choose **Deploy > Manage deployments**, click the **pencil** icon, set Version to **New version**, then Deploy. This keeps the same address, so Cloudflare needs no change.
+3. In Project Settings > Script properties, add `AUTO_REPLY` = `on` and `REPLY_TO` = `admin@cleanenergyforum.in`.
+The email is sent from the Google account that owns the sheet. Replies go to REPLY_TO.
+
+## Invite links, short links and QR codes
+- Share **cleanenergyforum.in/join**. Shared links show a proper preview card on WhatsApp, LinkedIn and iMessage.
+- Short links go straight to the right form:
+  - cleanenergyforum.in/**mentor**
+  - cleanenergyforum.in/**partner**
+  - cleanenergyforum.in/**support**
+  - cleanenergyforum.in/**projects**
+- Add `?ref=` to any link to see in the sheet's **Source** column where people came from, e.g. `cleanenergyforum.in/join/?ref=whatsapp` or `?ref=instagram`. The QR codes already use `ref=qr`.
+- The QR codes (with the logo in the centre) and a printable "Scan to join" card are in `qr/out/`. To make new ones, run `python3 qr/make_qr.py`.
+
 ## Rolling out a research project
+See **HOW-TO-ADD-A-PROJECT.md**. You can do it entirely on github.com: the site rebuilds itself in about 3 minutes.
+
+## Rolling out a research project (details)
 Add the project to `PROBLEMS` in `src/js/content.js`. Only slug, title, cat, status ("Open"), closes and desc are needed. Add `parts` such as 1A, 1B and 1C if the project has them. Then run `python3 build.py` and push to GitHub, or send me the details and I'll do it.
 
 - The project gets its own page, with "Choose your part" and "How to join".

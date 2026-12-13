@@ -5,7 +5,9 @@
    Setup (once): see SETUP-FORM.md.
    Script properties:  SECRET        the same text as SHEET_SECRET in Cloudflare
                        NOTIFY_EMAIL  where alerts go (several: separate with commas)
-                       NOTIFY_SKIP   optional: tabs that should not send alerts, e.g. "Members"   */
+                       NOTIFY_SKIP   optional: tabs that should not send alerts, e.g. "Members"
+                       AUTO_REPLY    optional: "on" sends each person a short confirmation email
+                       REPLY_TO      optional: where their replies go, e.g. admin@cleanenergyforum.in   */
 
 function out(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 /* stops a value like =HYPERLINK(...) running as a formula */
@@ -56,6 +58,23 @@ function doPost(e) {
         }).join("") + "</table>" +
         '<p style="color:#666;margin-top:16px">Reply to this email to answer ' + esc(d.name) + ' directly. <a href="' + esc(ss.getUrl()) + '">Open the sheet</a></p></div>'
     });
+  }
+  /* a short "we got it" email to the person, if switched on */
+  if (props.getProperty("AUTO_REPLY") === "on" && d.ack && d.email) {
+    var a = d.ack, steps = a.steps || [];
+    try {
+      MailApp.sendEmail({
+        to: d.email,
+        name: "Clean Energy Forum",
+        replyTo: props.getProperty("REPLY_TO") || a.contact || "",
+        subject: a.subject,
+        htmlBody: '<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.55;color:#222;max-width:560px">' +
+          "<p>Hi " + esc(a.first) + ",</p><p>" + esc(a.text) + "</p>" +
+          (steps.length ? "<p><b>What happens next</b></p><ol>" + steps.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ol>" : "") +
+          (a.whatsapp ? '<p><a href="' + esc(a.whatsapp) + '" style="color:#13623C;font-weight:bold">Join our WhatsApp community</a></p>' : "") +
+          '<p>Clean Energy Forum<br><a href="' + esc(a.site) + '" style="color:#13623C">' + esc(String(a.site).replace(/^https?:\/\//, "")) + "</a></p></div>"
+      });
+    } catch (err) { /* the row is already saved; a failed confirmation email must not fail the form */ }
   }
   return out({ ok: true });
 }

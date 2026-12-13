@@ -7,7 +7,7 @@
      SHEET_WEBHOOK_URL   the Apps Script web-app URL                       (required)
      SHEET_SECRET        long random text, the same as SECRET in Apps Script (required)
      TURNSTILE_SECRET    Turnstile secret key                              (optional; turns the spam check on) */
-import FORMS from "../../lib/forms.gen.js";
+import FORMS, { SITE } from "../../lib/forms.gen.js";
 
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
 const URL_RE = /^https?:\/\/\S+\.\S+$/i;
@@ -32,7 +32,7 @@ export function validate(kind, d) {
   const form = FORMS[kind];
   if (!form) return { error: "Unknown form." };
   const picked = n => (Array.isArray(d[n]) ? d[n] : d[n] ? [d[n]] : []).map(String);
-  const visible = f => !f.when || picked(f.when[0]).includes(f.when[1]);
+  const visible = f => !f.when || (f.when[1] === "*" ? picked(f.when[0]).length > 0 : picked(f.when[0]).includes(f.when[1]));
   const headers = [], values = [], pairs = [];
   for (const f of form.fields) {
     if (!visible(f)) { headers.push(f.l); values.push(""); continue; }
@@ -45,7 +45,16 @@ export function validate(kind, d) {
       if (f.req && !got.length) return { error: `Please answer: ${f.l}` };
       label = got.map(x => stripTags((f.o && (f.o.find(o => o[0] === x) || [])[1]) || x)).join(", ");
       v = label;
+    } else if (f.t === "people") {
+      const rows = (Array.isArray(d[f.n]) ? d[f.n] : []).slice(0, f.max || 3)
+        .map(r => ({ name: clean(r && r.name, 100), email: clean(r && r.email, 160).toLowerCase(), org: clean(r && r.org, 120) }))
+        .filter(r => r.name || r.email);
+      if (f.req && !rows.length) return { error: `Please add: ${f.l}` };
+      if (rows.some(r => !r.name || !EMAIL.test(r.email))) return { error: "Please give each teammate a name and a valid email." };
+      v = rows.map(r => `${r.name} <${r.email}>${r.org ? " (" + r.org + ")" : ""}`).join("\n");
+      if (kind === "apply") { headers.push("Team size"); values.push(String(rows.length + 1)); }
     } else if (f.t === "check") {
+      if (f.from && d[f.n] === undefined) { headers.push(f.l); values.push(""); continue; }   /* this project has no such question */
       if (f.req && d[f.n] !== true) return { error: `Please confirm: ${f.l}` };
       v = d[f.n] === true ? "Yes" : "No";
     } else {
@@ -57,6 +66,7 @@ export function validate(kind, d) {
     headers.push(f.l); values.push(v);
     if (v && v !== "No") pairs.push([f.l, v]);
   }
+  if (kind === "apply" && !headers.includes("Team size")) { headers.push("Team size"); values.push("1"); }
   const name = clean(d.name, 100), email = clean(d.email, 160).toLowerCase();
   if (name.length < 2) return { error: "Please enter your name." };
   if (!EMAIL.test(email)) return { error: "Please enter a valid email address." };
@@ -90,15 +100,23 @@ async function handlePost({ request, env }) {
   const extra = [];
   if (kind === "apply") extra.push(["Project", clean(d.project, 200)]);
   extra.push(["Country (detected)", (request.cf && request.cf.country) || ""], ["Page", clean(d.page, 200)]);
+  const source = clean(d.ref, 40) || (/[?&]ref=([\w-]{1,40})/.exec(String(d.page || "")) || [])[1] || "";
   const flagged = check === "Failed";
   const payload = {
     secret: env.SHEET_SECRET,
     sheet: FORMS[kind].sheet,
     title: FORMS[kind].title,
-    headers: [...(kind === "apply" ? ["Project"] : []), ...v.headers, "Country (detected)", "Page", "Spam check"],
-    values: [...(kind === "apply" ? [extra[0][1]] : []), ...v.values, extra.at(-2)[1], extra.at(-1)[1], check],
+    headers: [...(kind === "apply" ? ["Project"] : []), ...v.headers, "Source", "Country (detected)", "Page", "Spam check"],
+    values: [...(kind === "apply" ? [extra[0][1]] : []), ...v.values, source, extra.at(-2)[1], extra.at(-1)[1], check],
     pairs: [...(kind === "apply" ? [extra[0]] : []), ...v.pairs, ...(flagged ? [["Spam check", "Failed: check this looks genuine before replying"]] : [])],
     name: flagged ? v.name + " (unverified)" : v.name, email: v.email,
+    ack: flagged ? null : {
+      subject: kind === "apply" ? `We got your application: ${clean(d.project, 120)}` : `Welcome to Clean Energy Forum`,
+      first: v.name.split(/\s+/)[0],
+      text: FORMS[kind].done || "Thank you. We have your details.",
+      steps: FORMS[kind].next || [],
+      whatsapp: SITE.whatsapp, site: SITE.url, contact: SITE.email,
+    },
   };
   try {
     const r = await fetch(env.SHEET_WEBHOOK_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload), redirect: "follow" });

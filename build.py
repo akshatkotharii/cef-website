@@ -14,13 +14,14 @@ def wr(p,s):
     os.makedirs(os.path.dirname(p) or ".",exist_ok=True);open(p,"w",encoding="utf8").write(s)
 # ---- form schema for the server: the Cloudflare function checks answers against the same FORMS as the page
 _js=f"""const vm=require('vm'),fs=require('fs');const c={{}};vm.createContext(c);
-vm.runInContext(fs.readFileSync({json.dumps(content_path)},'utf8')+';this.__F=FORMS',c);
-const strip=fs=>fs.flatMap(f=>f.t==='more'?strip(f.f):[f]).map(f=>({{n:f.n,t:f.t,l:f.l,req:!!f.req,max:f.max||0,o:f.o||null,from:f.from||null,when:f.when||null}}));
-const out={{}};for(const k in c.__F)out[k]={{sheet:c.__F[k].sheet,title:c.__F[k].title,fields:strip(c.__F[k].fields)}};
-process.stdout.write(JSON.stringify(out));"""
+vm.runInContext(fs.readFileSync({json.dumps(content_path)},'utf8')+';this.__F=FORMS;this.__C=CONFIG',c);
+const strip=fs=>fs.flatMap(f=>f.t==='more'?strip(f.f):f.t==='head'?[]:[f]).map(f=>({{n:f.n,t:f.t,l:f.l,req:!!f.req,max:f.max||0,o:f.o||null,from:f.from||null,when:f.when||null}}));
+const out={{}};for(const k in c.__F)out[k]={{sheet:c.__F[k].sheet,title:c.__F[k].title,done:c.__F[k].done||'',next:c.__F[k].next||[],fields:strip(c.__F[k].fields)}};
+process.stdout.write(JSON.stringify({{forms:out,site:{{url:c.__C.siteUrl,whatsapp:c.__C.whatsappUrl||'',email:c.__C.contactEmail}}}}));"""
 _r=subprocess.run(["node","-e",_js],capture_output=True,text=True,check=True)
 os.makedirs("lib",exist_ok=True)
-open("lib/forms.gen.js","w",encoding="utf8").write("/* Made by build.py from FORMS in src/js/content.js. Do not edit by hand. */\nexport default "+_r.stdout+";\n")
+_g=json.loads(_r.stdout)
+open("lib/forms.gen.js","w",encoding="utf8").write("/* Made by build.py from FORMS and CONFIG in src/js/content.js. Do not edit by hand. */\nexport default "+json.dumps(_g["forms"],ensure_ascii=False)+";\nexport const SITE = "+json.dumps(_g["site"],ensure_ascii=False)+";\n")
 # ---- static files
 for d in("fonts","img"):shutil.copytree(os.path.join(SRC,d),os.path.join(OUT,d))
 from PIL import Image
@@ -51,7 +52,7 @@ def fill(t,m):
     return t
 base=dict(SITE=site,CSS=css,CONTENT=cjs,APP=ajs,HTMLATTR="",PRELOAD="")
 # ---- render shell (no prerender) served locally so the browser can run the real app
-shell=fill(tpl,dict(base,TITLE="",DESC="",ROBOTS="index",URL="",LD="{}",BODY=fill(body,dict(NAV="",MP="",SUB="",MAIN="",ROUTE=""))))
+shell=fill(tpl,dict(base,OGIMG="/img/og-image.png",OGALT="",TITLE="",DESC="",ROBOTS="index",URL="",LD="{}",BODY=fill(body,dict(NAV="",MP="",SUB="",MAIN="",ROUTE=""))))
 wr(OUT+"/__shell.html",shell)
 class H(http.server.SimpleHTTPRequestHandler):
     def __init__(s,*x,**k):super().__init__(*x,directory=OUT,**k)
@@ -71,6 +72,29 @@ with sync_playwright() as pw:
     for tok in toks+["notfound"]:
         pg.goto(f"http://127.0.0.1:{port}/");pg.wait_for_function("() => !!window.__cefPage")
         pages[tok]=pg.evaluate("t=>window.__cefPage(t)",tok)
+    # link-preview cards (WhatsApp, LinkedIn, iMessage...) for the Join page and every open project
+    import base64
+    b64=lambda p:base64.b64encode(open(p,"rb").read()).decode()
+    font=b64(os.path.join(SRC,"fonts/open-sans-var.woff2"));logo=b64(os.path.join(SRC,"img/cef-logo-300.webp"))
+    cards={"join":("Free and open to everyone","Join Clean Energy Forum","Members, mentors, partners and supporters. It takes a minute.","cleanenergyforum.in/join")}
+    for t in toks:
+        if t.startswith("p-"):
+            m=pages[t];cards[t]=("Open project · apply now" if 'id="apply"' in m["main"] else "Project",m["title"].split(" | ")[0],m["desc"],"cleanenergyforum.in"+m["url"][len(site):].rstrip("/"))
+    os.makedirs(OUT+"/img/og",exist_ok=True)
+    cp=b.new_page(viewport={"width":1200,"height":630})
+    for t,(kick,big,sub,url) in cards.items():
+        cp.set_content(f"""<style>@font-face{{font-family:O;src:url(data:font/woff2;base64,{font})}}*{{margin:0;box-sizing:border-box}}
+body{{width:1200px;height:630px;font-family:O,sans-serif;background:#F1F0EC;position:relative;overflow:hidden}}
+.g{{position:absolute;inset:0;background-image:linear-gradient(#dad9d5 1px,transparent 1px),linear-gradient(90deg,#dad9d5 1px,transparent 1px);background-size:44px 44px;opacity:.55}}
+.bar{{position:absolute;left:0;top:0;bottom:0;width:22px;background:#13623C}}
+.w{{position:absolute;left:96px;right:96px;top:80px;bottom:76px;display:flex;flex-direction:column}}
+img{{width:140px;height:auto}}.k{{margin-top:auto;font:700 24px/1 O;letter-spacing:.08em;text-transform:uppercase;color:#13623C}}
+h1{{margin-top:16px;font:800 {"80" if len(big)<28 else "64" if len(big)<48 else "52"}px/1.05 O;letter-spacing:-.03em;color:#000;max-width:1000px;text-wrap:balance}}
+.s{{margin-top:18px;font:500 28px/1.35 O;color:#333;max-width:940px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}}
+.u{{position:absolute;right:96px;top:92px;font:600 24px/1 O;color:#13623C}}</style>
+<div class="g"></div><div class="bar"></div><div class="u">{html.escape(url)}</div>
+<div class="w"><img src="data:image/webp;base64,{logo}"><p class="k">{html.escape(kick)}</p><h1>{html.escape(big)}</h1><p class="s">{html.escape(sub)}</p></div>""")
+        cp.wait_for_timeout(150);cp.screenshot(path=f"{OUT}/img/og/{t}.png")
     b.close()
 srv.shutdown();os.remove(OUT+"/__shell.html")
 if errs:print("PAGE ERRORS",errs);sys.exit(1)
@@ -80,7 +104,8 @@ def write(tok,path):
     nf=tok=="notfound"
     # pages that set long text in the serif font load it up front so the text does not shift when it arrives
     pre="".join(f'\n<link rel="preload" href="/fonts/merriweather-latin-{w}-normal.woff2" as="font" type="font/woff2" crossorigin>' for w in ((400,) if tok=="about" else (400,700) if tok.startswith("p-") else ()))
-    out=fill(tpl,dict(base,PRELOAD=pre,TITLE=E(m["title"]),DESC=E(m["desc"]),ROBOTS=m["robots"],URL=E(m["url"]),LD=ld,HTMLATTR=' data-status="404"' if nf else "",
+    og=f"/img/og/{tok}.png" if os.path.exists(f"{OUT}/img/og/{tok}.png") else "/img/og-image.png"
+    out=fill(tpl,dict(base,OGIMG=og,OGALT=E(m["title"].split(" | ")[0]+", Clean Energy Forum") if og!="/img/og-image.png" else "Clean Energy Forum logo on a green background",PRELOAD=pre,TITLE=E(m["title"]),DESC=E(m["desc"]),ROBOTS=m["robots"],URL=E(m["url"]),LD=ld,HTMLATTR=' data-status="404"' if nf else "",
        BODY=fill(body,dict(NAV=m["nav"],MP=m["mp"],SUB=m["sub"],MAIN=m["main"],ROUTE=tok))))
     wr(OUT+path,out)
 urls=[]
@@ -121,6 +146,16 @@ wr(OUT+"/_headers","""# Used automatically by Cloudflare Pages and Netlify. Same
   Cache-Control: no-store
 """)
 wr(OUT+"/.nojekyll","")
+# only /api/* runs code on Cloudflare; every page is served straight from the cache (fast first byte)
+wr(OUT+"/_routes.json",json.dumps({"version":1,"include":["/api/*"],"exclude":[]}))
+# short links for posters, QR codes and messages: cleanenergyforum.in/mentor and so on
+wr(OUT+"/_redirects","\n".join([
+  "/mentor /join/?path=mentor 302","/mentors/join /join/?path=mentor 302",
+  "/partner /join/?path=partner 302","/partners /join/?path=partner 302",
+  "/support /join/?path=support 302","/fund /join/?path=support 302",
+  "/qr /join/?ref=qr 302","/whatsapp /join/?ref=whatsapp 302",
+  "/apply /research/ 302","/projects /research/ 302",
+])+"\n")
 wr(OUT+"/.htaccess",f'''# Clean Energy Forum on Hostinger (Apache / LiteSpeed). Keep this file next to index.html in public_html.
 DirectoryIndex index.html
 Options -Indexes
