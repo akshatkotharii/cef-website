@@ -79,23 +79,26 @@ async function handlePost({ request, env }) {
   const v = validate(kind, d);
   if (v.error) return json({ ok: false, error: v.error }, 400);
 
+  /* A failed or missing spam check never throws a real person away: the entry is saved and marked "Failed",
+     and its alert email says "unverified", so the team can glance at it before replying. */
+  let check = "Not set up";
   if (env.TURNSTILE_SECRET) {
-    const ok = await turnstileOk(clean(d.ts, 4000), env.TURNSTILE_SECRET, request.headers.get("CF-Connecting-IP"));
-    if (!ok) return json({ ok: false, error: "Spam check failed. Please try again." }, 403);
+    check = (await turnstileOk(clean(d.ts, 4000), env.TURNSTILE_SECRET, request.headers.get("CF-Connecting-IP"))) ? "Passed" : "Failed";
   }
   if (!env.SHEET_WEBHOOK_URL || !env.SHEET_SECRET) return json({ ok: false, error: "Form is not set up yet." }, 503);
 
   const extra = [];
   if (kind === "apply") extra.push(["Project", clean(d.project, 200)]);
   extra.push(["Country (detected)", (request.cf && request.cf.country) || ""], ["Page", clean(d.page, 200)]);
+  const flagged = check === "Failed";
   const payload = {
     secret: env.SHEET_SECRET,
     sheet: FORMS[kind].sheet,
     title: FORMS[kind].title,
-    headers: [...(kind === "apply" ? ["Project"] : []), ...v.headers, "Country (detected)", "Page"],
-    values: [...(kind === "apply" ? [extra[0][1]] : []), ...v.values, extra.at(-2)[1], extra.at(-1)[1]],
-    pairs: [...(kind === "apply" ? [extra[0]] : []), ...v.pairs],
-    name: v.name, email: v.email,
+    headers: [...(kind === "apply" ? ["Project"] : []), ...v.headers, "Country (detected)", "Page", "Spam check"],
+    values: [...(kind === "apply" ? [extra[0][1]] : []), ...v.values, extra.at(-2)[1], extra.at(-1)[1], check],
+    pairs: [...(kind === "apply" ? [extra[0]] : []), ...v.pairs, ...(flagged ? [["Spam check", "Failed: check this looks genuine before replying"]] : [])],
+    name: flagged ? v.name + " (unverified)" : v.name, email: v.email,
   };
   try {
     const r = await fetch(env.SHEET_WEBHOOK_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload), redirect: "follow" });

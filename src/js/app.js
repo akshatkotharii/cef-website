@@ -553,9 +553,9 @@ function loadTurnstile(cb){
   (window.__tsQ=window.__tsQ||[]).push(cb);
   if(window.__tsLoading)return;window.__tsLoading=1;
   window.__tsReady=()=>{(window.__tsQ||[]).forEach(f=>f&&f());window.__tsQ=[]};
-  const s=document.createElement("script");s.src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=__tsReady";s.async=true;document.head.appendChild(s);
+  const s=document.createElement("script");s.src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=__tsReady";s.async=true;s.onerror=()=>$$(".ts").forEach(e=>e.dataset.err=1);document.head.appendChild(s);
 }
-function tsRender(f){const el=$(".ts",f);if(!el||el.dataset.w||!window.turnstile)return;el.dataset.w=turnstile.render(el,{sitekey:CONFIG.turnstileSiteKey,appearance:"interaction-only",size:"flexible",theme:"light"})}
+function tsRender(f){const el=$(".ts",f);if(!el||el.dataset.w||!window.turnstile)return;el.dataset.w=turnstile.render(el,{sitekey:CONFIG.turnstileSiteKey,appearance:"interaction-only",size:"flexible",theme:"light","error-callback":()=>{el.dataset.err=1;return true},"expired-callback":()=>{try{turnstile.reset(el.dataset.w)}catch(e){}}})}
 async function postForm(rec){
   const r=await fetch(CONFIG.joinApi,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(rec)});
   let j={};try{j=await r.json()}catch(e){}
@@ -602,7 +602,7 @@ function bindForm(f,{extra={},onDone}={}){
     send.disabled=true;$("span",send).textContent="Sending…";
     if(CONFIG.turnstileSiteKey){   /* wait briefly for the invisible spam check to finish if someone was very quick */
       if(!tsEl.dataset.w){loadTurnstile(()=>tsRender(f))}
-      for(let i=0;i<40&&!(window.turnstile&&tsEl.dataset.w&&turnstile.getResponse(tsEl.dataset.w));i++)await new Promise(r=>setTimeout(r,150));
+      for(let i=0;i<40&&!tsEl.dataset.err&&!(window.turnstile&&tsEl.dataset.w&&turnstile.getResponse(tsEl.dataset.w));i++)await new Promise(r=>setTimeout(r,150));
       if(window.turnstile&&tsEl.dataset.w)rec.ts=turnstile.getResponse(tsEl.dataset.w)||"";
     }
     try{
