@@ -1,0 +1,673 @@
+/* ═════════ HELPERS ═════════ */
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+const fine=matchMedia("(hover:hover) and (pointer:fine)").matches;
+const EASE="cubic-bezier(.2,.7,.2,1)";
+/* every written "IVCCE" becomes a link to the IVCCE site, opening in a new tab */
+const rich=s=>s.replace(/IVCCE/g,`<a class="ilink" href="${CONFIG.ivcceUrl}" target="_blank" rel="noopener">IVCCE</a>`);
+const ARR=`<svg class="arr" viewBox="0 0 16 16" aria-hidden="true"><path class="ln" d="M2.5 8h10"/><path d="M8.5 3.5 13 8l-4.5 4.5"/></svg>`;
+
+$$("[data-copy]").forEach(e=>{e.textContent=COPY[e.dataset.copy]});
+$$("[data-name]").forEach(e=>{e.textContent=NAMES[e.dataset.name]});
+/* ═════════ GENERATED ART (stands in for photos; swap cover() for <img> when real photos exist) ═════════ */
+const rng=s=>()=>((s=(s*16807)%2147483647)/2147483647);
+const ART={
+cells(s=7){const r=rng(s);let o="";const w=70,h=118,g=18,x0=13,y0=36;
+  for(let y=0;y<4;y++)for(let x=0;x<9;x++){const px=x0+x*(w+g),py=y0+y*(h+g),l=.18+r()*.82,ih=(h-14)*l;
+    o+=`<rect x="${px+w/2-12}" y="${py-7}" width="24" height="7" fill="var(--art-line)"/><rect x="${px}" y="${py}" width="${w}" height="${h}" rx="7" fill="none" stroke="var(--art-line)" stroke-width="2"/><rect x="${px+7}" y="${(py+h-7-ih).toFixed(1)}" width="${w-14}" height="${ih.toFixed(1)}" rx="3" fill="${l>.6?"var(--art-hi)":"var(--art-mid)"}" opacity="${(.45+l*.5).toFixed(2)}"/>`}
+  return o},
+solar(s=3){const r=rng(s),vx=400,vy=150,ys=[190,225,272,336,424,560];
+  let o=`<circle cx="610" cy="96" r="52" fill="var(--art-hi)"/><circle cx="610" cy="96" r="84" fill="none" stroke="var(--art-hi)" opacity=".35"/><circle cx="610" cy="96" r="120" fill="none" stroke="var(--art-hi)" opacity=".15"/><rect y="150" width="800" height="1.5" fill="var(--art-line)"/>`;
+  for(let i=0;i<5;i++){const y1=ys[i],y2=ys[i+1],k=.42;for(let c=-6;c<6;c++){
+    const xa=vx+c*(y1-vy)*k,xb=vx+(c+1)*(y1-vy)*k,xc=vx+(c+1)*(y2-vy)*k,xd=vx+c*(y2-vy)*k;
+    o+=`<polygon points="${xa+2},${y1+2} ${xb-2},${y1+2} ${xc-3},${y2-3} ${xd+3},${y2-3}" fill="var(--art-mid)" opacity="${(.3+r()*.55).toFixed(2)}" stroke="var(--art-line)" stroke-width="1.5"/>`}}
+  return o},
+tank(s=11){const r=rng(s);let o="";
+  for(let i=0;i<7;i++){const y=130+i*72,a=18+r()*22;o+=`<path d="M0 ${y} Q100 ${y-a} 200 ${y} T400 ${y} T600 ${y} T800 ${y} V600 H0Z" fill="${i%2?"var(--art-mid)":"var(--art-dark)"}" opacity="${(.5+i*.07).toFixed(2)}"/>`}
+  for(let i=0;i<14;i++)o+=`<circle cx="${(40+r()*720).toFixed(0)}" cy="${(200+r()*380).toFixed(0)}" r="${(3+r()*9).toFixed(1)}" fill="none" stroke="var(--art-hi)" opacity=".6"/>`;
+  return o},
+wheat(s=5){const r=rng(s);let o=`<circle cx="130" cy="90" r="40" fill="var(--art-hi)"/>`;
+  for(let i=0;i<3;i++){const x=90+i*250;o+=`<path d="M${x+40} 232V350M${x+190} 215V340" stroke="var(--art-line)" stroke-width="5"/><polygon points="${x},190 ${x+210},160 ${x+230},210 ${x+20},245" fill="var(--art-mid)" stroke="var(--art-line)" stroke-width="2"/>`}
+  for(const yb of [430,510,600])for(let x=-10;x<820;x+=12){const h=60+r()*70,l=(r()-.5)*18;o+=`<path d="M${x} ${yb}Q${(x+l/2).toFixed(1)} ${yb-h/2} ${(x+l).toFixed(1)} ${yb-h}" stroke="${r()>.5?"var(--art-hi)":"var(--art-mid)"}" stroke-width="3" fill="none" opacity=".85"/>`}
+  return o},
+grid(s=9){const r=rng(s);let o="",pts=[];
+  for(let y=100;y<560;y+=92)o+=`<path d="M0 ${y}H800" stroke="var(--art-line)" opacity=".4"/>`;
+  for(let i=0;i<12;i++){const h=60+r()*300+i*8,x=40+i*62;o+=`<rect x="${x}" y="${(560-h).toFixed(0)}" width="40" height="${h.toFixed(0)}" fill="var(--art-mid)" opacity="${(.35+i*.04).toFixed(2)}"/>`;pts.push([x+20,520-h*.9])}
+  o+=`<polyline points="${pts.map(p=>p.map(n=>n.toFixed(0)).join(",")).join(" ")}" fill="none" stroke="var(--art-hi)" stroke-width="4"/>`;
+  pts.forEach(p=>o+=`<circle cx="${p[0]}" cy="${p[1].toFixed(0)}" r="7" fill="var(--art-g1)" stroke="var(--art-hi)" stroke-width="3"/>`);
+  return o},
+nodes(s=21){const r=rng(s),P=[...Array(26)].map(()=>[40+r()*720,40+r()*520]);let o="";
+  P.forEach((a,i)=>P.forEach((b,j)=>{if(j>i&&Math.hypot(a[0]-b[0],a[1]-b[1])<170)o+=`<path d="M${a[0].toFixed(0)} ${a[1].toFixed(0)}L${b[0].toFixed(0)} ${b[1].toFixed(0)}" stroke="var(--art-line)" stroke-width="1.5"/>`}));
+  P.forEach((p,i)=>o+=`<circle cx="${p[0].toFixed(0)}" cy="${p[1].toFixed(0)}" r="${i%5?6:12}" fill="${i%5?"var(--art-mid)":"var(--art-hi)"}"/>`);
+  return o},
+rings(){let o="";for(let i=1;i<=9;i++)o+=`<circle cx="400" cy="600" r="${i*70}" fill="none" stroke="${i%3?"var(--art-line)":"var(--art-hi)"}" stroke-width="${i%3?1.5:3}" opacity="${(1-i*.07).toFixed(2)}"/>`;return o+`<circle cx="400" cy="600" r="46" fill="var(--art-hi)"/>`}
+};
+let _g=0;
+const cover=(k,s)=>{const id="ag"+(_g++);return `<span class="cover" aria-hidden="true"><svg viewBox="0 0 800 600" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--art-g1)"/><stop offset="1" style="stop-color:var(--art-g2)"/></linearGradient></defs><rect width="800" height="600" fill="url(#${id})"/>${ART[k](s)}</svg></span>`};
+
+
+/* Line icons, 24x24 grid */
+const ICON={
+ calendar:'<path d="M8 2v4M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>',
+ doc:'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4M10 9H8M16 13H8M16 17H8"/>',
+ student:'<path d="M21.42 10.92a1 1 0 0 0-.02-1.84L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.83l8.57 3.91a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/>',
+ faculty:'<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
+ industry:'<path d="M2 20a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8l-7 5V8l-7 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M17 18h1M12 18h1M7 18h1"/>',
+ researcher:'<path d="M14 2v6a2 2 0 0 0 .25.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.76-2.96l5.51-10.08A2 2 0 0 0 10 8V2"/><path d="M6.45 15h11.1M8.5 2h7"/>',
+ explore:'<circle cx="12" cy="12" r="10"/><path d="m16.24 7.76-1.8 5.41a2 2 0 0 1-1.27 1.27L7.76 16.24l1.8-5.41a2 2 0 0 1 1.27-1.27z"/>',
+ work:'<rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/>',
+ connect:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+ build:'<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94z"/>',
+ globe:'<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20M2 12h20"/>',
+ fund:'<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
+ idea:'<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6M10 22h4"/>'
+};
+const icon=k=>`<span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24">${ICON[k]}</svg></span>`;
+
+/* ═════════ ADDRESSES · every page has its own real URL ═════════ */
+const PATHS={home:"/",join:"/join/",research:"/research/",events:"/events/",insights:"/dispatches/",community:"/community/",about:"/about/",leadership:"/leadership/",mentors:"/mentors/"};
+const urlOf=t=>t.startsWith("p-")?`/research/${t.slice(2)}/`:(PATHS[t]||"/");
+const tokOf=path=>{
+  let p=path.replace(/index\.html$/,"");if(!p.endsWith("/"))p+="/";
+  const hit=Object.keys(PATHS).find(k=>PATHS[k]===p);if(hit)return hit;
+  const m=p.match(/^\/research\/([^/]+)\/$/);return m?"p-"+decodeURIComponent(m[1]):null;
+};
+
+/* ═════════ DERIVED STATE ═════════ */
+PROBLEMS.forEach(p=>{p.state=(p.status==="Open"&&p.closes&&new Date(p.closes+"T23:59:59")<new Date())?"Closed":p.status});
+const isOpen=p=>p.state==="Open";
+const fmtDate=iso=>new Date(iso+"T12:00:00").toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"});
+const spots=n=>`${n} ${n===1?"spot":"spots"}`;
+
+/* ═════════ COMPONENTS ═════════ */
+const tile=o=>`<a class="tile ${o.cls||""}" href="${o.href}"${o.slug?` data-slug="${o.slug}"`:""}${o.cat?` data-cat="${o.cat}"`:""}${o.status?` data-status="${o.status}"`:""}${o.when?` data-when="${o.when}"`:""}${o.sample?" data-sample":""}>
+<span class="media"${o.tilt&&fine?" data-tilt":""}>${cover(o.art,o.seed)}<span class="view">${o.label||"View"}${ARR}</span></span>
+<span class="body"><span class="kick">${o.kick}</span><h${o.lvl||3}>${o.title}</h${o.lvl||3}><p>${o.desc}</p>${o.chips?`<span class="chips">${o.chips.map(c=>`<em>${c}</em>`).join("")}</span>`:""}</span></a>`;
+const problemTile=(p,lvl)=>tile({lvl,href:urlOf("p-"+p.slug),slug:p.slug,art:p.band||"cells",seed:p.slug.length,cat:p.cat,status:p.state,tilt:1,sample:p.sample,label:isOpen(p)?"Apply":"View",
+  kick:`<i class="st ${isOpen(p)?"open":"done"}"></i>${p.state}`,title:p.title,desc:p.desc,
+  chips:isOpen(p)?[p.closes?`Closes ${fmtDate(p.closes)}`:"",p.spots!=null?spots(p.spots):""].filter(Boolean):null});
+let _pi=0;   /* the first few portraits on a page load straight away; the rest wait until scrolled near */
+const person=m=>{
+  const alt=`${m.name}${m.tag?", "+m.tag:m.role?", "+m.role:""}`;
+  const body=`<span class="portrait${m.photo?" ph":""}${m.cutout?" cut":""}">${m.photo?`<img src="${m.photo}" srcset="${m.photo.replace(".webp","-280.webp")} 280w, ${m.photo} 400w" sizes="(max-width:700px) 44vw, 200px" alt="${alt}" width="400" height="500"${_pi++<4?(_pi===1?' fetchpriority="high"':""):' loading="lazy"'} decoding="async">`:""}${m.link?`<span class="more">${m.more||"Profile"} ↗</span>`:""}</span><span class="meta"><b>${m.name}</b>${m.role?` <span>${m.role}</span>`:""}${m.org?`<small>${m.org}</small><small>${m.edu}</small><small>Interests: ${m.focus}</small>`:""}</span>${m.tag?`<span class="tagline">${m.tag}</span>`:""}`;
+  const cls="person"+(m.tag?" lead":"");
+  return m.link?`<a class="${cls}" href="${m.link}" target="_blank" rel="noopener">${body}</a>`:`<div class="${cls}">${body}</div>`;
+};
+const pageHero=t=>`<section class="phero cells"><div class="wrap"><h1 data-split>${t}</h1></div></section>`;
+const chipset=(facet,vals,on,label)=>`<div class="chipset pills" data-facet="${facet}" data-sel="button" data-hover="0" role="group" aria-label="${label}"><span class="pill"></span>${vals.map(v=>`<button type="button" data-v="${v}" aria-pressed="${v===on}">${v}</button>`).join("")}</div>`;
+const countEl=noun=>`<span class="count" data-count data-noun="${noun}"></span>`;
+const infoRows=r=>`<section class="section"><div class="wrap"><ul class="info">${r.map(x=>`<li><h3>${x[0]}</h3><p>${x[1]}</p></li>`).join("")}</ul></div></section>`;
+const sub=h=>`<nav class="sub" aria-label="About"><div class="wrap"><div class="pills" data-sel="a"><span class="pill"></span>${[["about","About"],["leadership","Leadership"],["mentors","Mentors"]].map(x=>`<a href="${urlOf(x[0])}"${h===x[0]?' aria-current="page"':""}>${x[1]}</a>`).join("")}<a href="${CONFIG.ivcceUrl}" target="_blank" rel="noopener">IVCCE</a></div></div></nav>`;
+const contactLine=()=>`<p class="contact-line"><span>Or write to us at</span><a class="textlink" data-email href="mailto:${CONFIG.contactEmail}">${CONFIG.contactEmail}</a></p>`;
+const moreLink=m=>{const ext=/^https?:/.test(m[0]);return `<a class="rowlink" href="${m[0]}"${ext?' target="_blank" rel="noopener"':""}><b>${m[1]}</b><span>${m[2]}</span>${ARR}</a>`};
+const waysHtml=(pt0)=>`<section class="section" id="s-ways"${pt0?'':""}><div class="wrap"><div class="ways-head"><h2>${WAYS.title}</h2><p>${WAYS.lead}</p></div>
+<div class="ways">${WAYS.items.map(w=>`<a class="way" href="${w[3]}">${icon(w[0])}<h3>${w[1]}</h3><p>${w[2]}</p><span class="go">${w[4]}${ARR}</span></a>`).join("")}</div></div></section>`;
+const PATHCTA={community:"Join the community",mentor:"Become a mentor",partner:"Partner with us",support:"Support the work"};
+const pathsHtml=(id="s-paths")=>`<section class="section ways-in" id="${id}"><div class="wrap">
+<div class="ways-head"><p class="eyebrow">Open to everyone</p><h2>Find your way in.</h2><p>Whoever you are, there is a place for you at Clean Energy Forum. Joining is free and takes a minute.</p></div>
+<div class="wcards">${PATHKEYS.map(k=>{const F=FORMS[k];return `<a class="wcard" href="/join/${k==="community"?"":"?path="+k}">${icon(F.icon)}<span class="ptag">${F.tag}</span><h3>${F.title}</h3><p>${F.pitch}</p><span class="go">${PATHCTA[k]}${ARR}</span></a>`}).join("")}</div>
+</div></section>`;
+const openHtml=()=>`<section class="section open" id="s-open"><div class="wrap">
+<div class="open-top"><div><p class="eyebrow">${OPEN.eyebrow}</p><h2>${OPEN.title}</h2></div>
+<div class="open-copy"><p class="open-lead">${OPEN.lead}</p><p>${OPEN.body}</p><p>${OPEN.goal}</p></div></div>
+<ul class="open-cards">${OPEN.cards.map(c=>`<li>${icon(c[0])}<h3>${c[1]}</h3><p>${c[2]}</p></li>`).join("")}</ul>
+<div class="open-foot"><span class="open-soon"><i class="st open"></i>${OPEN.soon}</span><a class="btn btn-primary" href="/join/?wants=projects">Join for projects${ARR}</a><a class="btn btn-ghost" href="/join/?path=partner">Collaborate with us</a></div>
+</div></section>`;
+const stepsHtml=()=>`<ol class="steps"><li><span>1</span>Pick a problem</li><li><span>2</span>Apply</li><li><span>3</span>Get confirmed</li></ol>`;
+const eventTile=(e,i,lvl)=>tile({lvl,href:"/community/",art:e.art,seed:i+4,when:e.past?"past":"up",label:"Register",kick:e.date,title:e.title,desc:`${e.desc} ${e.loc}.`});
+const insightTile=(i,k,cls,lvl)=>tile({lvl,href:i.href,cls:cls===undefined?["t-a","t-b","t-c"][k%3]:cls,art:i.art,seed:k+2,cat:i.cat,label:"Read",kick:i.cat,title:i.title,desc:i.desc});
+
+/* Empty states: what each page says until it has real content */
+const SOON={
+ research:{icon:"researcher",title:"Research",line:"The first problem statements are coming soon.",about:"Real problem statements to join, open to students, faculty, mentors and partners."},
+ events:{icon:"calendar",title:"Events",line:"Workshops, talks, conferences, Build Nights, hackathons and research sprints are coming soon.",about:"Workshops, talks, conferences, Build Nights, hackathons and research sprints."},
+ insights:{icon:"doc",title:NAMES.insights,line:"Explainers, deep dives and project updates are coming soon.",about:"Explainers, deep dives and project updates in plain English."},
+ leadership:{icon:"connect",title:"Leadership",line:"The team behind the forum will be listed here soon."}
+};
+const soonPanel=(k,actions,lvl=2)=>`<div class="soon">${icon(SOON[k].icon)}<div><h${lvl}>Coming soon</h${lvl}><p>${SOON[k].line}</p>${actions?`<div class="acts">${actions}</div>`:""}</div></div>`;
+const soonCard=k=>`<div class="sooncard"><span class="kick">Coming soon</span><h3>${SOON[k].title}</h3><p>${SOON[k].about}</p><a class="textlink" href="${urlOf(k)}">Go to ${SOON[k].title}${ARR}</a></div>`;
+const soonPage=(title,k,actions)=>`${pageHero(title)}<section class="section"><div class="wrap">${k==="research"?stepsHtml():""}${soonPanel(k,actions)}</div></section>`;
+const proposeBtn=()=>`<a class="btn btn-primary" href="/join/?path=mentor&help=problem">Propose a problem</a><a class="btn btn-ghost" href="/join/?wants=projects">Get notified</a>`;
+
+/* ═════════ PAGES ═════════ */
+const vmHtml=()=>`<div class="wrap"><div class="vm"><div><h2 class="vh">${COPY.visionLabel}</h2><p>${COPY.vision}</p></div><div><h2 class="vh">${COPY.missionLabel}</h2><p>${COPY.mission}</p></div></div></div>`;
+const P={
+home:()=>{
+  const open=PROBLEMS.filter(isOpen),list=(open.length?open:PROBLEMS).slice(0,3);
+  const ev=EVENTS.find(e=>!e.past)||EVENTS[0],ins=INSIGHTS[0];
+  return `
+<section class="hero cells"><div class="wrap">
+<h1 data-split>${COPY.motto.split(/(?<=\.)\s+/).map(s=>`<span class="l">${s}</span>`).join(" ")}</h1>
+<p class="hero-sub">${rich(COPY.intro)}</p>
+<div class="hero-cta"><a class="btn btn-primary" data-join href="${CONFIG.joinUrl}">Join the community${ARR}</a><a class="btn btn-ghost" href="/join/?path=partner">Partner with us</a></div>
+</div></section>
+<section class="section" id="s-why"><div class="wrap"><div class="why"><h2>${COPY.whyTitle}</h2><p>${COPY.why}</p></div></div></section>
+<section class="vision" id="s-vision">${vmHtml()}</section>
+${pathsHtml()}
+<section class="section" id="s-what"><div class="wrap"><div class="what">
+<h2>What you can do here.</h2>
+<div class="items">${WHAT.map(w=>`<div class="item">${icon(w[0])}<h3>${w[1]}</h3><p>${w[2]}</p></div>`).join("")}</div>
+</div></div></section>
+<section class="section alt" id="s-projects"><div class="wrap">
+<div class="sec-head"><h2>${list.length&&!open.length?"Projects":"Open problems"}</h2><a class="textlink" href="/research/">All projects${ARR}</a></div>
+${stepsHtml()}
+${list.length?`<div class="grid even">${list.map(p=>problemTile(p)).join("")}</div>`:soonPanel("research",proposeBtn(),3)}
+</div></section>
+<section class="section" id="s-news"><div class="wrap">
+<div class="sec-head"><h2>What’s happening</h2><span class="links2"><a class="textlink" href="/events/">All events${ARR}</a><a class="textlink" href="/dispatches/">All ${NAMES.insights.toLowerCase()}${ARR}</a></span></div>
+<div class="grid even two">${ev?eventTile(ev,EVENTS.indexOf(ev)):soonCard("events")}${ins?insightTile(ins,0,""):soonCard("insights")}</div>
+</div></section>
+<section class="section"><div class="wrap"><div class="sec-head"><h2>Who is behind it</h2></div>${MORE.map(moreLink).join("")}</div></section>`},
+
+research:()=>{
+  if(!PROBLEMS.length)return `${pageHero("Research")}${openHtml()}
+<section class="section alt" id="s-problems"><div class="wrap"><div class="sec-head"><h2>Problem statements</h2></div>${stepsHtml()}${soonPanel("research",proposeBtn(),3)}</div></section>`;
+  const states=["Open","In progress","Completed","Closed"].filter(s=>PROBLEMS.some(p=>p.state===s));
+  return `${pageHero("Research")}${openHtml()}
+<section class="section alt" id="s-problems"><div class="wrap" data-gallery>
+<div class="sec-head"><h2>Problems to work on</h2></div>
+${stepsHtml()}
+<div class="facets">${chipset("status",["All",...states],"All","Filter by status")}${countEl("projects shown")}</div>
+<div class="grid even" data-grid>${PROBLEMS.map(p=>problemTile(p,3)).join("")}</div>
+<p class="empty" data-empty hidden>Nothing here yet.</p>
+</div></section>`},
+
+events:()=>!EVENTS.length?soonPage("Events","events",`<a class="btn btn-primary" href="/join/?wants=events">Get notified</a>`):`${pageHero("Events")}
+<section class="section"><div class="wrap" data-gallery>
+<div class="facets"><div class="chipset pills" data-facet="when" data-sel="button" data-hover="0" role="group" aria-label="Filter events"><span class="pill"></span><button type="button" data-v="up" aria-pressed="true">Upcoming</button><button type="button" data-v="past" aria-pressed="false">Past</button></div>${countEl("events shown")}</div>
+<div class="grid even" data-grid>${EVENTS.map((e,i)=>eventTile(e,i,2)).join("")}</div>
+<p class="empty" data-empty hidden>Nothing here yet.</p>
+</div></section>`,
+
+insights:()=>!INSIGHTS.length?soonPage(NAMES.insights,"insights",`<a class="btn btn-primary" href="/join/?wants=updates">Get notified</a>`):`${pageHero(NAMES.insights)}
+<section class="section"><div class="wrap" data-gallery>
+<div class="facets">${chipset("cat",["All","Explainers","Deep dives","Project updates"],"All",`Filter ${NAMES.insights.toLowerCase()}`)}${countEl(`${NAMES.insights.toLowerCase()} shown`)}</div>
+<div class="grid" data-grid>${INSIGHTS.map((i,k)=>insightTile(i,k,undefined,2)).join("")}</div>
+<p class="empty" data-empty hidden>Nothing here yet.</p>
+</div></section>`,
+
+community:()=>`${pageHero("Community")}
+${pathsHtml()}
+${waysHtml(1)}`,
+
+about:()=>`${pageHero("About")}
+<section class="section"><div class="wrap">
+<p class="about">${rich(COPY.about)}</p>
+</div></section>
+<section class="vision" id="s-vision">${vmHtml()}</section>
+<section class="section" id="s-team"><div class="wrap"><div class="sec-head"><h2>The people and the center behind it</h2></div>
+${MORE.map(moreLink).join("")}
+</div></section>
+<section class="section alt" id="s-faq"><div class="wrap"><div class="sec-head"><h2>Questions people ask</h2></div><ul class="info">${FAQ.map(q=>`<li><h3>${q[0]}</h3><p>${rich(q[1])}</p></li>`).join("")}</ul></div></section>`,
+
+leadership:()=>{
+  if(!LEADERS.length)return soonPage("Leadership","leadership");
+  const groups=[...new Set(LEADERS.map(l=>l.group||""))];
+  return `${pageHero("Leadership")}<section class="section"><div class="wrap">${groups.map((g,i)=>`<div class="vt"${i?"":' style="margin-top:0"'}><h2>${g||"Team"}</h2><div class="people">${LEADERS.filter(l=>(l.group||"")===g).map(l=>person(l)).join("")}</div></div>`).join("")}</div></section>`},
+
+mentors:()=>!MENTORS.length?soonPage("Mentors","leadership"):`${pageHero("Mentors")}
+<section class="section"><div class="wrap"><p class="about" style="margin-bottom:40px">Our mentors are faculty and researchers who help teams frame the right problem, design strong research and reach results that hold up. They guide the journey, and the teams drive it.</p><div class="people mentors">${MENTORS.map(person).join("")}</div><p style="margin-top:32px;color:var(--muted)">More mentors will be added soon.</p></div></section>`
+};
+
+/* ═════════ FORMS ENGINE · builds every form from FORMS in content.js ═════════ */
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const ERRS={email:"Please enter a valid email address.",url:"Please enter a full link starting with https://",chips:"Please choose at least one.",choice:"Please choose one.",check:"Please tick this box.",text:"This is required.",textarea:"This is required.",tel:"Please enter a phone number."};
+function fieldHtml(fid,f,opt={}){
+  if(f.t==="more")return `<details class="more"><summary>${f.l} <span class="opt">Optional</span></summary><div class="fgrid">${f.f.map(x=>fieldHtml(fid,x,{...opt,inMore:1})).join("")}</div></details>`;
+  const id=`${fid}-${f.n}`,when=f.when?` data-when="${f.when[0]}:${f.when[1]}"`:"",tag=f.req?(f.hint&&f.hint!=="Optional"?`<span class="opt">${f.hint}</span>`:""):`<span class="opt">${f.hint||"Optional"}</span>`;
+  const err=`<p class="ferr" id="${id}-e" hidden>${ERRS[f.t]||ERRS.text}</p>`;
+  if(f.t==="chips"||f.t==="choice"){
+    const opts=f.from?(opt[f.from]||[]):f.o;if(!opts.length)return "";
+    const type=f.t==="chips"?"checkbox":"radio";
+    return `<fieldset class="fld full" data-f="${f.n}"${when}${f.req?' data-req="1"':""}><legend>${f.l} ${tag}</legend><div class="chips${type==="radio"?" one":""}">${opts.map(o=>`<label class="chip"><input type="${type}" name="${f.n}" value="${esc(o[0])}"><span>${o[1]}</span></label>`).join("")}</div>${err}</fieldset>`}
+  if(f.t==="check")return `<div class="fld full" data-f="${f.n}"${when}><label class="chk"><input type="checkbox" id="${id}" name="${f.n}" value="yes"${f.req?" required":""}><span>${f.l}</span></label>${err}</div>`;
+  const common=`id="${id}" name="${f.n}"${f.req?" required":""}${f.max?` maxlength="${f.max}"`:""}${f.ac?` autocomplete="${f.ac}"`:""}${f.ph?` placeholder="${esc(f.ph)}"`:(f.t==="url"?' placeholder="https://"':"")} aria-describedby="${id}-e"`;
+  const ctl=f.t==="textarea"?`<textarea ${common} rows="${f.rows||3}"></textarea>`:`<input type="${f.t==="text"?"text":f.t}" ${common}${f.t==="email"?' inputmode="email"':f.t==="url"?' inputmode="url"':""}>`;
+  return `<div class="fld${f.half?" half":" full"}" data-f="${f.n}"${when}><label for="${id}" data-l="${esc(f.l)}">${f.l} ${tag}</label>${ctl}${err}</div>`;
+}
+function formHtml(key,opt={}){
+  const F=FORMS[key];
+  return `<form class="cform" id="f-${key}" data-form="${key}" novalidate><div class="fgrid">${F.fields.map(f=>fieldHtml(key,f,opt)).join("")}</div>
+<input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true"><div class="ts"></div>
+<p class="ferr fsend" role="alert" hidden></p>
+<div class="jacts"><button class="btn btn-primary fsubmit" type="submit"><span>${F.submit}</span>${ARR}</button></div>
+<p class="fnote">${F.note?F.note+" ":""}We use your details only to contact you about Clean Energy Forum. We never sell or share them.</p></form>
+<div class="jdone" hidden tabindex="-1"><div class="tick"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+<h2 class="jdone-t">Thank you.</h2><p>${F.done}</p>
+<div class="jacts">${key!=="apply"&&CONFIG.whatsappUrl?`<a class="btn btn-primary" href="${CONFIG.whatsappUrl}" target="_blank" rel="noopener">Join our WhatsApp community${ARR}</a>`:""}${key!=="apply"?`<button class="btn${CONFIG.whatsappUrl?"":" btn-primary"}" type="button" data-share>Invite someone</button><a class="btn btn-ghost" href="/">Back to the home page</a>`:`<button class="btn btn-primary" type="button" data-close>Done</button>`}</div></div>`;
+}
+const PATHKEYS=["community","mentor","partner","support"];
+P.join=()=>`<section class="phero jhero cells"><div class="wrap"><h1 data-split>${JOINPAGE.title}</h1><p class="phero-sub">${JOINPAGE.lead}</p></div></section>
+<section class="section jsec"><div class="wrap">
+<div class="paths" role="radiogroup" aria-label="How would you like to join?">${PATHKEYS.map((k,i)=>{const F=FORMS[k];return `<button type="button" class="path" role="radio" aria-checked="${i===0}" data-path="${k}" id="p-${k}">${icon(F.icon)}<span class="ptag">${F.tag}</span><b>${F.title}</b><span class="pdesc">${F.pitch}</span><span class="pmeta">${F.time}${k!=="community"?` · ${REPLY.replace(".","")}`:""}</span><i class="pcheck" aria-hidden="true"></i></button>`}).join("")}</div>
+${PATHKEYS.map((k,i)=>{const F=FORMS[k];return `<div class="join" data-panel="${k}"${i?" hidden":""} role="region" aria-labelledby="h-${k}">
+<div class="jcard"><h2 class="jh" id="h-${k}">${F.title}</h2>${formHtml(k)}</div>
+<aside class="jside"><h3>What happens next</h3><ol class="nexts">${F.next.map(n=>`<li>${n}</li>`).join("")}</ol>
+<p class="jmail">Questions? Write to <a class="ilink" data-email href="mailto:${CONFIG.contactEmail}">${CONFIG.contactEmail}</a></p></aside></div>`}).join("")}
+</div></section>`;
+
+P.notfound=()=>`${pageHero("Page not found")}<section class="section"><div class="wrap"><p class="about">That page does not exist or has moved. Head back to the home page, or explore the forum from the menu above.</p><p style="margin-top:28px"><a class="btn btn-primary" href="/">Go to the home page</a></p></div></section>`;
+
+function detail(p){
+  const i=PROBLEMS.indexOf(p),n=PROBLEMS[(i+1)%PROBLEMS.length],open=isOpen(p),has=a=>Array.isArray(a)?a.length:!!a;
+  const row=(k,v)=>has(v)?`<div><dt>${k}</dt><dd>${Array.isArray(v)?`<ul>${v.map(t=>`<li>${t}</li>`).join("")}</ul>`:v}</dd></div>`:"";
+  const apply=open?`<div class="apply"><p class="state"><i class="st open"></i>Open for applications</p>
+<dl>${p.closes?`<dt>Closes</dt><dd>${fmtDate(p.closes)}</dd>`:""}${p.spots!=null?`<dt>Spots</dt><dd>${p.spots}</dd>`:""}${p.commit?`<dt>Time</dt><dd>${p.commit}</dd>`:""}${has(p.skills)?`<dt>Skills</dt><dd><span class="chips">${p.skills.map(s=>`<em>${s}</em>`).join("")}</span></dd>`:""}</dl>
+<button type="button" class="btn btn-primary" data-action="apply" data-apply="${p.slug}">Apply solo or as a team</button></div>`
+  :`<div class="apply"><p class="state" style="margin:0"><i class="st done"></i>${p.state==="Closed"?"Applications closed":p.state}</p></div>`;
+  return `
+<section class="p-hero"><div class="wrap">
+<a class="crumb" href="/research/"><svg class="arr" style="transform:scaleX(-1)" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8h10"/><path d="M8.5 3.5 13 8l-4.5 4.5"/></svg>Research</a>
+<div class="tags"><span>${p.state}</span><span>${p.cat}</span></div>
+<h1 data-split>${p.title}</h1></div></section>
+<div class="bandimg" role="img" aria-label="Artwork for ${p.title}">${cover(p.band||"cells",i+3)}</div>
+<div class="wrap layout">
+<aside class="side" aria-label="Project details">${apply}<dl>${row("Team",p.team)}${row("Mentor",p.mentor)}${row("Partner",p.partner)}${row("Timeline",p.time)}</dl>
+${open?"":`<a class="btn btn-primary" style="width:100%;margin-top:22px" href="/join/?wants=projects">Get notified about projects</a>`}</aside>
+<article class="story">
+${has(p.problem)?`<section class="chap"><h2>Problem</h2>${[].concat(p.problem).map(x=>`<p>${x}</p>`).join("")}</section>`:""}
+${p.objective?`<section class="chap"><h2>Objective</h2><p class="statement">${p.objective}</p></section>`:""}
+${has(p.parts)?`<section class="chap"><h2>Choose your part</h2><ul class="parts">${p.parts.map(x=>`<li><b>${x[0]}</b><div><h3>${x[1]}</h3>${x[2]?`<span class="lvl">${x[2]}</span>`:""}${x[3]?`<p>${x[3]}</p>`:""}</div></li>`).join("")}</ul></section>`:""}
+${open?`<section class="chap"><h2>How to join</h2><ol class="nexts"><li>Apply on your own or as a team of 2 to 4. On your own, you can ask us to match you with a team.</li><li>${has(p.parts)?"Pick the part that fits your level. ":""}Tell us what you can bring and why this project.</li><li>We review applications and confirm teams by email${p.closes?` after ${fmtDate(p.closes)}`:""}.</li></ol></section>`:""}
+${p.fig?`<figure class="fig"><div class="fimg" role="img" aria-label="Artwork">${cover(p.fig,i+8)}</div></figure>`:""}
+${has(p.mile)?`<section class="chap"><h2>Progress</h2><ol class="mile" data-draw>${p.mile.map((m,k)=>`<li class="${m[2]}" style="--k:${k}"><b>${m[0]}</b><span>${m[1]}</span></li>`).join("")}</ol>${p.progress?`<p>${p.progress}</p>`:""}</section>`:""}
+${p.outcome?`<section class="chap"><h2>Outcome</h2><p>${p.outcome}</p></section>`:""}
+${has(p.outputs)?`<section class="chap"><h2>Outputs</h2><ul class="rows">${p.outputs.map(o=>`<li>${o[0]}<em>${o[1]}</em></li>`).join("")}</ul></section>`:""}
+${has(p.links)?`<section class="chap"><h2>Links</h2><ul class="rows">${p.links.map(l=>`<li><a href="${l[1]}" target="_blank" rel="noopener">${l[0]}</a><span class="ext">Open ↗</span></li>`).join("")}</ul></section>`:""}
+${open?`<button type="button" class="btn btn-primary" data-action="apply" data-apply="${p.slug}">Apply solo or as a team</button>`:""}
+</article></div>
+${PROBLEMS.length>1?`<a class="next" href="${urlOf("p-"+n.slug)}"><div class="section"><div class="wrap"><b>${n.title}</b><span class="btn btn-ghost">Next project${ARR}</span></div></div></a>`:""}`;
+}
+
+/* ═════════ MOTION BEHAVIOURS ═════════ */
+function split(el){
+  let i=0;
+  const walk=n=>[...n.childNodes].forEach(c=>{
+    if(c.nodeType===3){
+      const f=document.createDocumentFragment();
+      c.textContent.split(/(\s+)/).forEach(t=>{
+        if(!t)return;
+        if(/^\s+$/.test(t)){f.append(" ");return}
+        const w=document.createElement("span");w.className="w";
+        const s=document.createElement("span");s.textContent=t;s.style.setProperty("--i",i++);
+        w.append(s);f.append(w);
+      });
+      c.replaceWith(f);
+    }else if(c.nodeType===1)walk(c);
+  });
+  walk(el);
+}
+/* spinning counter */
+function num(el,n,pad=0){
+  const s=String(n).padStart(pad,"0");
+  if(el.dataset.len!==String(s.length)){
+    el.dataset.len=s.length;
+    el.innerHTML=[...s].map((_,k)=>`<span class="dg" style="--k:${k}"><span class="col">${[0,1,2,3,4,5,6,7,8,9].map(d=>`<span>${d}</span>`).join("")}</span></span>`).join("");
+    el.setAttribute("role","img");
+    void el.offsetWidth;
+  }
+  el.setAttribute("aria-label",`${n} ${el.dataset.noun||""}`.trim());
+  [...s].forEach((c,k)=>el.children[k].firstChild.style.setProperty("--v",c));
+}
+/* sliding pill */
+function initPills(c){
+  const sel=c.dataset.sel||"a",hover=c.dataset.hover!=="0";
+  const items=()=>$$(sel,c);
+  const act=()=>items().find(x=>x.matches('[aria-current="page"],[aria-pressed="true"],[aria-selected="true"]'));
+  const move=el=>{
+    if(!el||!el.offsetWidth){c.classList.remove("on");return}
+    const was=c.classList.contains("on");
+    if(!was)c.classList.add("snap");
+    c.style.setProperty("--x",el.offsetLeft+"px");c.style.setProperty("--y",el.offsetTop+"px");
+    c.style.setProperty("--w",el.offsetWidth+"px");c.style.setProperty("--h",el.offsetHeight+"px");
+    c.classList.add("on");
+    if(!was){void c.offsetWidth;c.classList.remove("snap")}
+  };
+  const rest=()=>move(act());
+  c._rest=rest;
+  if(hover){
+    items().forEach(i=>{i.addEventListener("pointerenter",()=>move(i));i.addEventListener("focus",()=>move(i))});
+    c.addEventListener("pointerleave",rest);c.addEventListener("focusout",rest);
+  }
+  c.classList.add("snap");rest();
+  requestAnimationFrame(()=>requestAnimationFrame(()=>c.classList.remove("snap")));
+}
+/* 3D tilt with cursor glare */
+function bindTilt(m){
+  const t=m.closest(".tile")||m;
+  t.addEventListener("pointermove",e=>{
+    const r=m.getBoundingClientRect();
+    const x=Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)),y=Math.min(1,Math.max(0,(e.clientY-r.top)/r.height));
+    m.classList.add("tilting");
+    m.style.setProperty("--rx",((.5-y)*8).toFixed(2)+"deg");m.style.setProperty("--ry",((x-.5)*10).toFixed(2)+"deg");
+    m.style.setProperty("--mx",(x*100).toFixed(1)+"%");m.style.setProperty("--my",(y*100).toFixed(1)+"%");
+  });
+  t.addEventListener("pointerleave",()=>{m.classList.remove("tilting");m.style.setProperty("--rx","0deg");m.style.setProperty("--ry","0deg")});
+}
+/* hero cell field: follows the pointer, sweeps once on load */
+function bindCells(el,sweep){
+  let moved=false;
+  el.addEventListener("pointermove",e=>{moved=true;const r=el.getBoundingClientRect();el.style.setProperty("--sx",(e.clientX-r.left)+"px");el.style.setProperty("--sy",(e.clientY-r.top)+"px")});
+  if(sweep&&!reduce){
+    const w=el.clientWidth,h=el.clientHeight;
+    [[.14,.35],[.5,.6],[.86,.34]].forEach((p,i)=>setTimeout(()=>{if(!moved){el.style.setProperty("--sx",w*p[0]+"px");el.style.setProperty("--sy",h*p[1]+"px")}},500+i*750));
+  }else if(!moved){el.style.setProperty("--sx","72%");el.style.setProperty("--sy","40%")}
+}
+/* filterable gallery with FLIP re-flow */
+function gallery(root){
+  const grid=$("[data-grid]",root);if(!grid)return;
+  const bars=$$("[data-facet]",root),cnt=$("[data-count]",root),empty=$("[data-empty]",root),tiles=$$(".tile",grid);
+  const st={};bars.forEach(b=>st[b.dataset.facet]=$("button[aria-pressed=true]",b).dataset.v);
+  const apply=animate=>{
+    const first=new Map(tiles.map(t=>[t,t.getBoundingClientRect()]));
+    let n=0;
+    tiles.forEach(t=>{const ok=Object.entries(st).every(([k,v])=>v==="All"||t.dataset[k]===v);t._was=!t.hidden;t._ok=ok;t.hidden=!ok;if(ok)n++});
+    empty.hidden=n>0;
+    if(animate&&!reduce)tiles.forEach(t=>{
+      if(!t._ok)return;
+      const b=t.getBoundingClientRect();
+      if(t._was){const a=first.get(t),dx=a.left-b.left,dy=a.top-b.top;if(dx||dy)t.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:"none"}],{duration:560,easing:EASE})}
+      else t.animate([{opacity:0,transform:"translateY(14px) scale(.94)",filter:"blur(6px)"},{opacity:1,transform:"none",filter:"blur(0)"}],{duration:560,easing:EASE,delay:90});
+    });
+    num(cnt,n,2);
+  };
+  bars.forEach(b=>b.addEventListener("click",e=>{
+    const x=e.target.closest("button[data-v]");if(!x)return;
+    $$("button",b).forEach(y=>y.setAttribute("aria-pressed",y===x));
+    st[b.dataset.facet]=x.dataset.v;b._rest();apply(true);
+  }));
+  apply(false);
+}
+let IO=null;
+function enhance(root){
+  IO&&IO.disconnect();
+  $$("[data-split]",root).forEach(split);
+  IO=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add("in");IO.unobserve(e.target)}}),{threshold:0,rootMargin:"0px 0px -8% 0px"});
+  $$("[data-split],[data-draw]",root).forEach(el=>IO.observe(el));
+  $$(".pills",root).forEach(initPills);
+  if(fine)$$("[data-tilt]",root).forEach(bindTilt);
+  $$(".cells",root).forEach(el=>bindCells(el,el.classList.contains("hero")));
+  $$("[data-gallery]",root).forEach(gallery);
+  fillLive(root);
+  markApplied();
+  initJoin(root);
+}
+/* keeps the email address and external-link labels correct everywhere, from one source */
+function fillLive(root=document){
+  $$("[data-email]",root).forEach(a=>{a.href="mailto:"+CONFIG.contactEmail;a.textContent=CONFIG.contactEmail});
+  $$("[data-join]",root).forEach(a=>{a.href=CONFIG.joinUrl;if(!/^https?:/.test(CONFIG.joinUrl)){a.removeAttribute("target");a.removeAttribute("rel")}});
+  $$("[data-ivcce]",root).forEach(a=>{a.href=CONFIG.ivcceUrl});
+  $$('a[target="_blank"]',root).forEach(a=>{if(!a.getAttribute("aria-label"))a.setAttribute("aria-label",a.textContent.trim().replace(/\s*↗\s*$/,"")+" (opens in a new tab)")});
+}
+
+/* ═════════ SEARCH + AGENT-READABLE LAYER (titles, descriptions, JSON-LD, data island, window.CEF) ═════════ */
+const SITE=CONFIG.siteUrl.replace(/\/$/,"");
+const abs=p=>/^https?:/.test(p)?p:SITE+p;
+const ORG_ID=SITE+"/#org",SITE_ID=SITE+"/#site";
+const org={"@type":"Organization","@id":ORG_ID,name:COPY.fullName,alternateName:["CEF"],url:SITE+"/",email:CONFIG.contactEmail,logo:{"@type":"ImageObject",url:SITE+"/img/clean-energy-forum-logo-512.png",width:512,height:512,caption:"Clean Energy Forum logo"},image:SITE+"/img/og-image.png",description:SEO.home.desc,slogan:COPY.motto,contactPoint:{"@type":"ContactPoint",contactType:"general enquiries",email:CONFIG.contactEmail},knowsAbout:["Clean energy","Clean energy research","Renewable energy","Energy transition","Sustainable energy entrepreneurship"],isAccessibleForFree:true,...(CONFIG.social.length?{sameAs:CONFIG.social}:{}),
+  memberOf:{"@type":"Organization",name:"IVCCE",url:CONFIG.ivcceUrl}};
+const website={"@type":"WebSite","@id":SITE_ID,name:COPY.fullName,url:SITE+"/",publisher:{"@id":ORG_ID},inLanguage:"en-IN"};
+const problemData=p=>({slug:p.slug,title:p.title,summary:p.desc,type:p.cat,status:p.state,closes:p.closes||null,spots:p.spots??null,commitment:p.commit||null,skills:p.skills||[],url:SITE+urlOf("p-"+p.slug)});
+function ldFor(tok,m){
+  const p=D_proj(tok),g=[org,website];
+  g.push({"@type":tok==="about"?"AboutPage":"WebPage","@id":m.url+"#page",url:m.url,name:m.title,description:m.desc,isPartOf:{"@id":SITE_ID},about:{"@id":ORG_ID},inLanguage:"en-IN"});
+  if(tok!=="home"&&tok!=="notfound"){
+    const crumbs=[["Home","/"]];if(p)crumbs.push(["Research",urlOf("research")]);
+    crumbs.push([p?p.title:(TITLES[tok]||"Page"),urlOf(tok)]);
+    g.push({"@type":"BreadcrumbList",itemListElement:crumbs.map((c,i)=>({"@type":"ListItem",position:i+1,name:c[0],item:SITE+c[1]}))});
+  }
+  const person=(l,tag)=>({"@type":"Person",name:l.name,jobTitle:l.role||tag||l.tag||"Member",...(l.link?{sameAs:[l.link]}:{}),...(l.org?{worksFor:{"@type":"Organization",name:l.org}}:{}),...(l.photo?{image:abs(l.photo)}:{}),memberOf:{"@id":ORG_ID}});
+  if(p)g.push({"@type":"ResearchProject",name:p.title,description:p.desc,url:m.url,parentOrganization:{"@id":ORG_ID},
+    additionalProperty:[{"@type":"PropertyValue",name:"status",value:p.state},...(p.closes?[{"@type":"PropertyValue",name:"applicationDeadline",value:p.closes}]:[]),...(p.spots!=null?[{"@type":"PropertyValue",name:"openSpots",value:p.spots}]:[])]});
+  if(tok==="about")g.push({"@type":"FAQPage","@id":m.url+"#faq",mainEntity:FAQ.map(q=>({"@type":"Question",name:q[0],acceptedAnswer:{"@type":"Answer",text:q[1]}}))});
+  if(tok==="research"&&PROBLEMS.length)g.push({"@type":"ItemList",name:"Research problem statements",itemListElement:PROBLEMS.map((q,k)=>({"@type":"ListItem",position:k+1,url:SITE+urlOf("p-"+q.slug),name:q.title}))});
+  if(tok==="events"&&EVENTS.length)g.push({"@type":"ItemList",name:"Events",itemListElement:EVENTS.map((e,k)=>({"@type":"ListItem",position:k+1,item:{"@type":"Event",name:e.title,description:e.desc,startDate:e.iso,location:{"@type":"Place",name:e.loc},organizer:{"@id":ORG_ID}}}))});
+  if(tok==="leadership"&&LEADERS.length)g.push({"@type":"ItemList",name:"Leadership",itemListElement:LEADERS.map((l,k)=>({"@type":"ListItem",position:k+1,item:person(l)}))});
+  if(tok==="mentors"&&MENTORS.length)g.push({"@type":"ItemList",name:"Mentors",itemListElement:MENTORS.map((l,k)=>({"@type":"ListItem",position:k+1,item:person(l,"Mentor")}))});
+  return{"@context":"https://schema.org","@graph":g};
+}
+function seo(tok){
+  const p=D_proj(tok),s=SEO[tok]||SEO.home;
+  const title=p?`${p.title} | ${COPY.name}`:s.title,desc=p?p.desc:s.desc;
+  const url=SITE+(tok==="notfound"?"/":urlOf(tok));
+  /* a page with nothing on it yet ("Coming soon") stays out of search results until it has real content */
+  const empty=tok==="notfound"||(tok==="events"&&!EVENTS.length)||(tok==="insights"&&!INSIGHTS.length);
+  const m={title,desc,url,robots:empty?"noindex,follow":"index,follow,max-image-preview:large"};
+  m.ld=ldFor(tok,m);return m;
+}
+const setAttr=(id,k,v)=>{const e=document.getElementById(id);if(e)e.setAttribute(k,v)};
+function applyHead(m){
+  document.title=m.title;
+  setAttr("m-desc","content",m.desc);setAttr("m-robots","content",m.robots);setAttr("m-canon","href",m.url);setAttr("m-ogu","content",m.url);
+  setAttr("m-ogt","content",m.title);setAttr("m-ogd","content",m.desc);setAttr("m-twt","content",m.title);setAttr("m-twd","content",m.desc);
+  const s=document.getElementById("ld");if(s)s.textContent=JSON.stringify(m.ld);
+}
+function publishData(tok){applyHead(seo(tok));app.dataset.route=tok}
+$("#cef-data").textContent=JSON.stringify({site:COPY.fullName,problems:PROBLEMS.map(problemData)});
+window.CEF=Object.freeze({problems:PROBLEMS.map(problemData),contact:CONFIG.contactEmail,routes:[...Object.values(PATHS),...PROBLEMS.map(p=>urlOf("p-"+p.slug))]});
+
+/* ═════════ ROUTER · real addresses such as /research/ or /research/problem-name/ (the pages are also pre-built as static HTML) ═════════ */
+const app=$("#main"),nv=$("#nv"),subEl=$("#subnav"),mp=$("#mp"),mb=$("#mb");
+const NAV=[["research","Research"],["events","Events"],["insights",NAMES.insights],["community","Community"],["about","About"]];
+const ABOUT=["about","leadership","mentors"];
+const ORDER=["home","research","events","insights","community","about","leadership","mentors"];
+const TITLES={research:"Research",events:"Events",insights:NAMES.insights,community:"Community",about:"About",leadership:"Leadership",mentors:"Mentors"};
+const D_proj=t=>PROBLEMS.find(p=>"p-"+p.slug===t);
+const ord=t=>t.startsWith("p-")?1.5:Math.max(0,ORDER.indexOf(t));
+const isRoute=t=>!!P[t]||!!D_proj(t);
+const cur=(t,p)=>p==="about"?ABOUT.includes(t):(t===p||(p==="research"&&t.startsWith("p-")));
+const navHtml=tok=>NAV.map(n=>`<a href="${urlOf(n[0])}"${tok&&cur(tok,n[0])?' aria-current="page"':""}>${n[1]}</a>`).join("");
+const htmlFor=tok=>{_pi=0;return D_proj(tok)?detail(D_proj(tok)):P[tok]()};
+nv.innerHTML=`<span class="pill"></span>`+navHtml();
+mp.innerHTML=navHtml()+`<a href="/community/">Join</a>`;
+initPills(nv);
+/* used by the build step to write each page as static HTML for search engines */
+window.__cefPage=tok=>({...seo(tok),main:htmlFor(tok),sub:ABOUT.includes(tok)?sub(tok):"",nav:navHtml(tok),mp:navHtml(tok)+`<a href="/community/">Join</a>`});
+
+function chrome(tok){
+  $$("a",nv).concat($$("a",mp)).forEach(a=>{const h=tokOf(a.pathname);a.removeAttribute("aria-current");if(h&&cur(tok,h))a.setAttribute("aria-current","page")});
+  nv._rest();
+  subEl.innerHTML=ABOUT.includes(tok)?sub(tok):"";fillLive(subEl);
+}
+let curTok="",seq=0;
+async function navigate(tok,{push=true}={}){
+  if(!isRoute(tok))tok="home";
+  const my=++seq;
+  if(tok===curTok){
+    app.getAnimations().forEach(a=>a.cancel());
+    scrollTo({top:0,behavior:reduce?"auto":"smooth"});
+    return;
+  }
+  const pushQ=navQ;
+  const first=!curTok,dir=ord(tok)>=ord(curTok)?1:-1;
+  const html=htmlFor(tok);
+  /* old page leaves one way, new page arrives from the other */
+  if(!first&&!reduce){
+    try{await app.animate([{opacity:1,transform:"none",filter:"blur(0)"},{opacity:0,transform:`translateX(${-dir*32}px)`,filter:"blur(6px)"}],{duration:200,easing:"cubic-bezier(.4,0,1,1)",fill:"forwards"}).finished}catch(e){}
+    if(my!==seq)return;
+  }
+  curTok=tok;
+  if(!(first&&app.dataset.pre===tok))app.innerHTML=html;   /* first load: the page is already in the HTML, so only attach behaviour */
+  app.getAnimations().forEach(a=>a.cancel());
+  chrome(tok);publishData(tok);enhance(app);closeMenu();
+  scrollTo({top:0,behavior:"instant"});
+  if(!first&&!reduce)app.animate([{opacity:0,transform:`translateX(${dir*32}px)`,filter:"blur(6px)"},{opacity:1,transform:"none",filter:"blur(0)"}],{duration:560,easing:EASE});
+  if(!first)app.focus({preventScroll:true});
+  if(push){try{history.pushState(null,"",urlOf(tok)+(tok==="join"?pushQ:""))}catch(e){}}
+}
+/* which page is the address bar showing? Old #links from the single-page version still work. */
+function readLoc(){
+  if(document.documentElement.dataset.status==="404")return "notfound";
+  const t=tokOf(location.pathname);
+  if((!t||t==="home")&&location.hash.length>1){
+    let h="";try{h=decodeURIComponent(location.hash.slice(1))}catch(e){}
+    if(h==="work")h="community";
+    if(h!=="main"&&isRoute(h)){try{history.replaceState(null,"",urlOf(h))}catch(e){}return h}
+  }
+  return t||"home";
+}
+addEventListener("popstate",()=>navigate(readLoc(),{push:false}));
+
+/* menu dropdown */
+function openMenu(){mp.classList.add("open");mp.removeAttribute("inert");mp.setAttribute("aria-hidden","false");mb.setAttribute("aria-expanded","true")}
+function closeMenu(){mp.classList.remove("open");mp.setAttribute("inert","");mp.setAttribute("aria-hidden","true");mb.setAttribute("aria-expanded","false")}
+mb.addEventListener("click",e=>{e.stopPropagation();mp.classList.contains("open")?closeMenu():openMenu()});
+addEventListener("keydown",e=>{if(e.key==="Escape")closeMenu()});
+
+/* toast */
+function toast(msg){
+  const t=document.createElement("div");t.className="toast";t.textContent=msg;$("#toasts").append(t);
+  if(!reduce)t.animate([{opacity:0,transform:"translateY(14px) scale(.94)",filter:"blur(6px)"},{opacity:1,transform:"none",filter:"blur(0)"}],{duration:460,easing:"cubic-bezier(.16,1,.3,1)"});
+  setTimeout(()=>{reduce?t.remove():t.animate([{opacity:1},{opacity:0,transform:"translateY(8px) scale(.97)",filter:"blur(4px)"}],{duration:260,fill:"forwards"}).finished.then(()=>t.remove())},3800);
+}
+
+/* ═════════ FORMS ═════════
+   Only the apply form remains. With signupEndpoint set, the application goes to the sheet. Without it, the visitor's
+   email app opens with the application already written, addressed to the contact email. */
+const store={get(k){try{return JSON.parse(localStorage.getItem(k)||"[]")}catch(e){return[]}},push(k,v){try{localStorage.setItem(k,JSON.stringify([...store.get(k),v]))}catch(e){}}};
+const newId=()=>(window.crypto&&crypto.randomUUID)?crypto.randomUUID():String(Date.now());
+const adlg=$("#adlg");
+function closeModal(d){
+  if(reduce||!d.open){d.close();return}
+  d.classList.add("out");
+  d.addEventListener("animationend",()=>{d.classList.remove("out");d.close()},{once:true});
+}
+adlg.addEventListener("cancel",e=>{e.preventDefault();closeModal(adlg)});
+adlg.addEventListener("click",e=>{if(e.target===adlg)closeModal(adlg)});
+adlg.addEventListener("click",e=>{if(e.target.closest("[data-close]"))closeModal(adlg)});
+function markApplied(){$$("[data-apply]").forEach(b=>{const done=store.get("cef-applied").includes(b.dataset.apply);b.disabled=done;if(done)b.textContent="Application sent"})}
+function openApply(slug){
+  const p=PROBLEMS.find(x=>x.slug===slug);if(!p)return;
+  if(!isOpen(p)){toast("Applications are closed.");return}
+  if(store.get("cef-applied").includes(slug)){toast("You have already applied from this device.");return}
+  $("#aTitle").textContent=p.title;
+  $("#aBody").innerHTML=formHtml("apply",{parts:(p.parts||[]).map(x=>[x[0],`<b>${x[0]}</b> ${x[1]}${x[2]?` <em>${x[2]}</em>`:""}`])});
+  bindForm($("#f-apply"),{extra:{project:p.title},onDone:()=>{store.push("cef-applied",p.slug);markApplied()}});
+  adlg.showModal();
+}
+/* ═════════ FORM BEHAVIOUR ═════════ */
+let navQ="";
+function loadTurnstile(cb){
+  if(!CONFIG.turnstileSiteKey)return;
+  if(window.turnstile){cb&&cb();return}
+  (window.__tsQ=window.__tsQ||[]).push(cb);
+  if(window.__tsLoading)return;window.__tsLoading=1;
+  window.__tsReady=()=>{(window.__tsQ||[]).forEach(f=>f&&f());window.__tsQ=[]};
+  const s=document.createElement("script");s.src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=__tsReady";s.async=true;document.head.appendChild(s);
+}
+function tsRender(f){const el=$(".ts",f);if(!el||el.dataset.w||!window.turnstile)return;el.dataset.w=turnstile.render(el,{sitekey:CONFIG.turnstileSiteKey,appearance:"interaction-only",size:"flexible",theme:"light"})}
+async function postForm(rec){
+  const r=await fetch(CONFIG.joinApi,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(rec)});
+  let j={};try{j=await r.json()}catch(e){}
+  if(!r.ok||!j.ok)throw new Error(j.error||("HTTP "+r.status));
+  return j;
+}
+function mailFallback(rec){
+  const body=Object.entries(rec).filter(([k,v])=>v!==""&&v!==false&&!["t","ts","website","kind","page"].includes(k)&&!(Array.isArray(v)&&!v.length)).map(([k,v])=>`${k}: ${Array.isArray(v)?v.join(", "):v}`).join("\n");
+  return `mailto:${CONFIG.contactEmail}?subject=${encodeURIComponent("Clean Energy Forum: "+(FORMS[rec.kind]||{}).title)}&body=${encodeURIComponent(body)}`;
+}
+const flatFields=fs=>fs.flatMap(f=>f.t==="more"?f.f:[f]);
+function bindForm(f,{extra={},onDone}={}){
+  if(!f||f.dataset.bound)return;f.dataset.bound=1;
+  const key=f.dataset.form,F=FORMS[key],fields=flatFields(F.fields);let t0=Date.now();
+  const box=n=>f.querySelector(`[data-f="${n}"]`);
+  const vals=n=>$$(`[name="${n}"]:checked`,f).map(i=>i.value);
+  const visible=fd=>!fd.when||vals(fd.when[0]).includes(fd.when[1]);
+  const sync=()=>{fields.forEach(fd=>{const b=box(fd.n);if(!b)return;const v=visible(fd);b.hidden=!v;$$("input,textarea",b).forEach(i=>i.disabled=!v)});
+    fields.filter(fd=>fd.prompt).forEach(fd=>{const b=box(fd.n);if(!b)return;const pick=vals(fd.prompt.field)[0];const lab=$("label",b);const txt=(pick&&fd.prompt.map[pick])||fd.l;lab.innerHTML=`${txt} ${fd.req?"":'<span class="opt">Optional</span>'}`})};
+  const setErr=(fd,bad)=>{const b=box(fd.n);if(!b)return;const e=$(".ferr",b);if(e)e.hidden=!bad;$$("input,textarea",b).forEach(i=>{if(fd.t!=="chips"&&fd.t!=="choice")i.setAttribute("aria-invalid",bad?"true":"false")});b.classList.toggle("bad",bad)};
+  const check=fd=>{const b=box(fd.n);if(!b||b.hidden)return true;
+    if(fd.t==="chips"||fd.t==="choice")return !fd.req||vals(fd.n).length>0;
+    const i=$("input,textarea",b);if(fd.t==="check")return !fd.req||i.checked;
+    const v=i.value.trim();if(fd.req&&!v)return false;if(!v)return true;
+    if(fd.t==="email")return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);if(fd.t==="url")return /^https?:\/\/\S+\.\S+/i.test(v);return true};
+  f.addEventListener("change",e=>{sync();const fd=fields.find(x=>x.n===e.target.name);if(fd&&box(fd.n).classList.contains("bad"))setErr(fd,!check(fd))});
+  f.addEventListener("input",e=>{const fd=fields.find(x=>x.n===e.target.name);if(fd&&box(fd.n).classList.contains("bad"))setErr(fd,!check(fd))});
+  f.addEventListener("focusout",e=>{const fd=fields.find(x=>x.n===e.target.name);if(fd&&["email","url"].includes(fd.t)&&e.target.value)setErr(fd,!check(fd))});
+  const arm=()=>loadTurnstile(()=>tsRender(f));f.addEventListener("focusin",arm,{once:true});f.addEventListener("pointerdown",arm,{once:true});
+  f.prefill=q=>{fields.forEach(fd=>{const v=q.get(fd.n);if(v==null)return;
+    if(fd.t==="chips"||fd.t==="choice")v.split(",").forEach(x=>{const i=f.querySelector(`[name="${fd.n}"][value="${CSS.escape(x)}"]`);if(i)i.checked=true});
+    else{const i=f.querySelector(`[name="${fd.n}"]`);if(i&&fd.t!=="check")i.value=v.slice(0,fd.max||200)}});sync()};
+  f.reset2=()=>{f.reset();t0=Date.now();fields.forEach(fd=>setErr(fd,false));$(".fsend",f).hidden=true;const s=$(".fsubmit",f);s.disabled=false;$("span",s).textContent=F.submit;f.hidden=false;const d=f.nextElementSibling;d.hidden=true;sync()};
+  sync();
+  f.addEventListener("submit",async e=>{
+    e.preventDefault();
+    const send=$(".fsubmit",f),err=$(".fsend",f);err.hidden=true;
+    let first=null;fields.forEach(fd=>{const ok=check(fd);setErr(fd,!ok);if(!ok&&!first)first=box(fd.n)});
+    if(first){const d=first.closest("details");if(d)d.open=true;const i=$("input,textarea",first);i&&i.focus();first.scrollIntoView({block:"center",behavior:reduce?"auto":"smooth"});return}
+    const rec={kind:key,...extra,website:f.website.value,t:Date.now()-t0,page:location.pathname+location.search};
+    fields.forEach(fd=>{const b=box(fd.n);if(!b||b.hidden)return;
+      if(fd.t==="chips")rec[fd.n]=vals(fd.n);else if(fd.t==="choice")rec[fd.n]=vals(fd.n)[0]||"";else if(fd.t==="check")rec[fd.n]=$("input",b).checked;else rec[fd.n]=$("input,textarea",b).value.trim()});
+    const tsEl=$(".ts",f);
+    send.disabled=true;$("span",send).textContent="Sending…";
+    if(CONFIG.turnstileSiteKey){   /* wait briefly for the invisible spam check to finish if someone was very quick */
+      if(!tsEl.dataset.w){loadTurnstile(()=>tsRender(f))}
+      for(let i=0;i<40&&!(window.turnstile&&tsEl.dataset.w&&turnstile.getResponse(tsEl.dataset.w));i++)await new Promise(r=>setTimeout(r,150));
+      if(window.turnstile&&tsEl.dataset.w)rec.ts=turnstile.getResponse(tsEl.dataset.w)||"";
+    }
+    try{
+      await postForm(rec);
+      f.hidden=true;const d=f.nextElementSibling;const first=(rec.name||"").split(/\s+/)[0];$(".jdone-t",d).textContent=first?`Thank you, ${first}.`:"Thank you.";
+      if(key==="community")$(".jdone-t",d).textContent=first?`You are in, ${first}.`:"You are in.";
+      d.hidden=false;d.focus({preventScroll:true});
+      if(!d.closest("dialog"))scrollTo({top:d.getBoundingClientRect().top+scrollY-130,behavior:reduce?"auto":"smooth"});
+      if(!reduce)d.animate([{opacity:0,transform:"translateY(10px)"},{opacity:1,transform:"none"}],{duration:480,easing:EASE});
+      onDone&&onDone(rec);
+    }catch(x){
+      send.disabled=false;$("span",send).textContent=F.submit;
+      if(window.turnstile&&tsEl.dataset.w)turnstile.reset(tsEl.dataset.w);
+      err.innerHTML=`That did not go through. Please try again. If it keeps failing, <a class="ilink" href="${mailFallback(rec)}">send it by email</a> instead.`;err.hidden=false;
+    }
+  });
+}
+function initJoin(root){
+  const paths=$(".paths",root);if(!paths)return;
+  const q=new URLSearchParams(navQ||location.search);navQ="";
+  $$("form.cform",root).forEach(f=>bindForm(f));
+  const show=(k,{focus=false,url=true}={})=>{
+    if(!PATHKEYS.includes(k))k="community";
+    $$(".path",paths).forEach(b=>{const on=b.dataset.path===k;b.setAttribute("aria-checked",on);b.tabIndex=on?0:-1});
+    $$("[data-panel]",root).forEach(p=>{const on=p.dataset.panel===k;if(on&&p.hidden&&!reduce)p.animate([{opacity:0,transform:"translateY(8px)"},{opacity:1,transform:"none"}],{duration:380,easing:EASE});p.hidden=!on});
+    if(url){const u=new URL(location.href);if(k==="community")u.searchParams.delete("path");else u.searchParams.set("path",k);try{history.replaceState(null,"",u.pathname+u.search)}catch(e){}}
+    if(focus){const h=$(`#h-${k}`,root);h&&h.scrollIntoView({block:"start",behavior:reduce?"auto":"smooth"})}
+  };
+  /* old links (?as=faculty) still land on the right form */
+  const legacy={faculty:"mentor",researcher:"mentor",industry:"partner"};
+  let k=q.get("path")||legacy[q.get("as")]||(q.get("want")==="support"?"support":q.get("want")==="partner"?"partner":"community");
+  show(k,{url:false});delete document.documentElement.dataset.path;
+  const f=$(`#f-${k}`,root);if(f&&f.prefill)f.prefill(q);
+  paths.addEventListener("click",e=>{const b=e.target.closest(".path");if(b)show(b.dataset.path,{focus:matchMedia("(max-width:900px)").matches})});
+  paths.addEventListener("keydown",e=>{const bs=$$(".path",paths),i=bs.findIndex(b=>b===document.activeElement);if(i<0)return;
+    const n={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key];if(!n)return;e.preventDefault();const b=bs[(i+n+bs.length)%bs.length];b.focus();show(b.dataset.path)});
+}
+document.addEventListener("click",async e=>{
+  const s=e.target.closest("[data-share]");if(!s)return;
+  const data={title:"Clean Energy Forum",text:"Join Clean Energy Forum, an open community for anyone interested in clean energy.",url:CONFIG.siteUrl+"/join/"};
+  try{if(navigator.share){await navigator.share(data);return}await navigator.clipboard.writeText(data.url);toast("Link copied. Share it anywhere.")}catch(x){}
+});
+
+/* one click handler: links, email, forms, menu */
+document.addEventListener("click",e=>{
+  if(e.target.closest("[data-top]")){scrollTo({top:0,behavior:reduce?"auto":"smooth"});return}
+  const a=e.target.closest("a[href]");
+  if(a&&e.button===0&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey&&!a.target&&a.origin===location.origin&&!a.hash){
+    const t=tokOf(a.pathname);
+    if(t&&isRoute(t)){e.preventDefault();navQ=a.search;navigate(t);return}
+  }
+  const ap=e.target.closest("[data-apply]");
+  if(ap){openApply(ap.dataset.apply);return}
+  if(!e.target.closest("#mp"))closeMenu();
+});
+
+$("#yr").textContent=new Date().getFullYear();
+fillLive(document);
+
+/* page progress line */
+const prog=$("#prog");
+addEventListener("scroll",()=>{const h=document.documentElement,m=h.scrollHeight-innerHeight;prog.style.setProperty("--p",m>0?Math.min(1,Math.max(0,scrollY/m)):0)},{passive:true});
+
+const reflow=()=>$$(".pills").forEach(c=>c._rest&&c._rest());
+addEventListener("resize",reflow);
+document.fonts&&document.fonts.ready.then(reflow);
+
+navigate(readLoc(),{push:false});

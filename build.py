@@ -1,0 +1,167 @@
+#!/usr/bin/env python3
+"""Clean Energy Forum static build.
+   python3 build.py [--src src] [--out dist] [--content path/to/content.js]
+   Reads src/, renders every page to real static HTML with a headless browser, fingerprints css/js, writes the sitemap,
+   robots.txt, 404 page and .htaccess into the output folder."""
+import subprocess,argparse,hashlib,html,json,os,re,shutil,sys,threading,datetime,http.server,socketserver,functools
+from playwright.sync_api import sync_playwright
+ap=argparse.ArgumentParser();ap.add_argument("--src",default="src");ap.add_argument("--out",default="dist");ap.add_argument("--content");a=ap.parse_args()
+SRC,OUT=a.src,a.out
+content_path=a.content or os.path.join(SRC,"js/content.js")
+shutil.rmtree(OUT,ignore_errors=True);os.makedirs(OUT+"/assets")
+rd=lambda p:open(p,encoding="utf8").read()
+def wr(p,s):
+    os.makedirs(os.path.dirname(p) or ".",exist_ok=True);open(p,"w",encoding="utf8").write(s)
+# ---- form schema for the server: the Cloudflare function checks answers against the same FORMS as the page
+_js=f"""const vm=require('vm'),fs=require('fs');const c={{}};vm.createContext(c);
+vm.runInContext(fs.readFileSync({json.dumps(content_path)},'utf8')+';this.__F=FORMS',c);
+const strip=fs=>fs.flatMap(f=>f.t==='more'?strip(f.f):[f]).map(f=>({{n:f.n,t:f.t,l:f.l,req:!!f.req,max:f.max||0,o:f.o||null,from:f.from||null,when:f.when||null}}));
+const out={{}};for(const k in c.__F)out[k]={{sheet:c.__F[k].sheet,title:c.__F[k].title,fields:strip(c.__F[k].fields)}};
+process.stdout.write(JSON.stringify(out));"""
+_r=subprocess.run(["node","-e",_js],capture_output=True,text=True,check=True)
+os.makedirs("lib",exist_ok=True)
+open("lib/forms.gen.js","w",encoding="utf8").write("/* Made by build.py from FORMS in src/js/content.js. Do not edit by hand. */\nexport default "+_r.stdout+";\n")
+# ---- static files
+for d in("fonts","img"):shutil.copytree(os.path.join(SRC,d),os.path.join(OUT,d))
+from PIL import Image
+for f in os.listdir(OUT+"/img/people"):      # every portrait also gets a smaller 280px copy for phones and small cards
+    if f.endswith(".webp") and not f.endswith("-280.webp"):
+        im=Image.open(f"{OUT}/img/people/{f}");im.resize((280,350),Image.LANCZOS).save(f"{OUT}/img/people/{f[:-5]}-280.webp","WEBP",quality=76,method=6)
+for f in("favicon.ico","site.webmanifest"):shutil.copy(os.path.join(SRC,f),OUT)
+# ---- fingerprinted assets
+def fp(name,text):
+    h=hashlib.sha1(text.encode()).hexdigest()[:8];stem,ext=name.rsplit(".",1);fn=f"/assets/{stem}.{h}.{ext}";wr(OUT+fn,text);return fn
+import subprocess
+NODE=os.path.join(os.path.dirname(os.path.abspath(__file__)),"node_modules/.bin")
+def minify(cmd,text,suffix):
+    """Minify with terser (js) or csso (css) when installed; otherwise ship the text as is."""
+    tool=os.path.join(NODE,cmd)
+    if not os.path.exists(tool):return text
+    tmp=os.path.join(OUT,"__min"+suffix);wr(tmp,text)
+    args=[tool,tmp,"--compress","--output","/dev/stdout"] if cmd=="terser" else [tool,"--input",tmp,"--no-restructure"]
+    r=subprocess.run(args,capture_output=True,text=True);os.remove(tmp)
+    return r.stdout if r.returncode==0 and r.stdout.strip() else text
+# the stylesheet is inlined in every page (visitors move between pages without reloading, so it is only paid for once)
+css=minify("csso",rd(SRC+"/css/site.css"),".css")
+cjs=fp("content.js",minify("terser",rd(content_path),".js"));ajs=fp("app.js",minify("terser",rd(SRC+"/js/app.js"),".js"))
+site=re.search(r'siteUrl:"([^"]+)"',rd(content_path)).group(1).rstrip("/")
+tpl=rd(SRC+"/page.html");body=rd(SRC+"/body.html")
+def fill(t,m):
+    for k,v in m.items():t=t.replace("{{"+k+"}}",v)
+    return t
+base=dict(SITE=site,CSS=css,CONTENT=cjs,APP=ajs,HTMLATTR="",PRELOAD="")
+# ---- render shell (no prerender) served locally so the browser can run the real app
+shell=fill(tpl,dict(base,TITLE="",DESC="",ROBOTS="index",URL="",LD="{}",BODY=fill(body,dict(NAV="",MP="",SUB="",MAIN="",ROUTE=""))))
+wr(OUT+"/__shell.html",shell)
+class H(http.server.SimpleHTTPRequestHandler):
+    def __init__(s,*x,**k):super().__init__(*x,directory=OUT,**k)
+    def log_message(s,*x):pass
+    def do_GET(s):
+        if not os.path.exists(OUT+s.path.split("?")[0]) or s.path.endswith("/"):s.path="/__shell.html"
+        return super().do_GET()
+srv=socketserver.TCPServer(("127.0.0.1",0),H);port=srv.server_address[1]
+threading.Thread(target=lambda:srv.serve_forever(),daemon=True).start()
+pages={}
+with sync_playwright() as pw:
+    b=pw.chromium.launch();pg=b.new_page()
+    errs=[];pg.on("pageerror",lambda e:print("PAGEERR",e.stack if hasattr(e,"stack") else e));pg.on("console",lambda m:print("CONSOLE",m.text) if m.type=="error" else None)
+    pg.goto(f"http://127.0.0.1:{port}/");pg.wait_for_function("() => !!window.CEF");
+    routes=pg.evaluate("window.CEF.routes")
+    toks=["home","join","research","events","insights","community","about","leadership","mentors"]+["p-"+r.strip("/").split("/")[1] for r in routes if r.count("/")==3]
+    for tok in toks+["notfound"]:
+        pg.goto(f"http://127.0.0.1:{port}/");pg.wait_for_function("() => !!window.__cefPage")
+        pages[tok]=pg.evaluate("t=>window.__cefPage(t)",tok)
+    b.close()
+srv.shutdown();os.remove(OUT+"/__shell.html")
+if errs:print("PAGE ERRORS",errs);sys.exit(1)
+E=lambda s:html.escape(s,quote=True)
+def write(tok,path):
+    m=pages[tok];ld=json.dumps(m["ld"],ensure_ascii=False,separators=(",",":")).replace("</","<\\/")
+    nf=tok=="notfound"
+    # pages that set long text in the serif font load it up front so the text does not shift when it arrives
+    pre="".join(f'\n<link rel="preload" href="/fonts/merriweather-latin-{w}-normal.woff2" as="font" type="font/woff2" crossorigin>' for w in ((400,) if tok=="about" else (400,700) if tok.startswith("p-") else ()))
+    out=fill(tpl,dict(base,PRELOAD=pre,TITLE=E(m["title"]),DESC=E(m["desc"]),ROBOTS=m["robots"],URL=E(m["url"]),LD=ld,HTMLATTR=' data-status="404"' if nf else "",
+       BODY=fill(body,dict(NAV=m["nav"],MP=m["mp"],SUB=m["sub"],MAIN=m["main"],ROUTE=tok))))
+    wr(OUT+path,out)
+urls=[]
+for tok,m in pages.items():
+    if tok=="notfound":write(tok,"/404.html");continue
+    p=m["url"][len(site):]
+    write(tok,p+"index.html")
+    if "noindex" not in m["robots"]:urls.append(m["url"])
+today=datetime.date.today().isoformat()
+def imgs_of(u):
+    t=rd(OUT+u[len(site):]+"index.html");found=re.findall(r'<img [^>]*?src="(/img/[^"]+)"[^>]*?alt="([^"]*)"',t)
+    seen=[];out=""
+    for src,alt in found:
+        if src in seen or "-280" in src or ("logo" in src and u!=site+"/"):continue
+        seen.append(src);out+=f"<image:image><image:loc>{site}{src}</image:loc><image:title>{html.escape(html.unescape(alt))}</image:title></image:image>"
+    return out
+wr(OUT+"/sitemap.xml",'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n'+"".join(f"  <url><loc>{u}</loc><lastmod>{today}</lastmod>{imgs_of(u)}</url>\n" for u in urls)+"</urlset>\n")
+wr(OUT+"/robots.txt",f"User-agent: *\nAllow: /\n\nSitemap: {site}/sitemap.xml\n")
+hm=pages["home"]
+wr(OUT+"/llms.txt","\n".join(["# Clean Energy Forum","","> "+hm["desc"],"","Clean Energy Forum is a global community of students, academics and practitioners working on clean energy problems, powered by IVCCE (the Indorama Ventures Center for Clean Energy). Vision: To be a leading global community that enables a clean, equitable, and resilient energy future. Mission: To bring together students, academics, and practitioners to exchange ideas, advance research, and build solutions to the energy challenges of today and tomorrow. Everyone is welcome. Contact: admin@cleanenergyforum.in","","## Pages",""]+[f"- [{pages[t]['title'].split(' | ')[0]}]({pages[t]['url']}): {pages[t]['desc']}" for t in pages if t!="notfound" and "noindex" not in pages[t]["robots"]])+"\n")
+host=site.split("//")[1]
+wr(OUT+"/_headers","""# Used automatically by Cloudflare Pages and Netlify. Same rules as .htaccess, for hosts that are not Apache.
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: SAMEORIGIN
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Strict-Transport-Security: max-age=31536000
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
+/img/*
+  Cache-Control: public, max-age=2592000
+/favicon.ico
+  Content-Type: image/x-icon
+/api/*
+  Cache-Control: no-store
+""")
+wr(OUT+"/.nojekyll","")
+wr(OUT+"/.htaccess",f'''# Clean Energy Forum on Hostinger (Apache / LiteSpeed). Keep this file next to index.html in public_html.
+DirectoryIndex index.html
+Options -Indexes
+ErrorDocument 404 /404.html
+
+RewriteEngine On
+# One address only: HTTPS and no www (turn on the free SSL in hPanel first)
+RewriteCond %{{HTTPS}} !=on
+RewriteCond %{{HTTP:X-Forwarded-Proto}} !=https
+RewriteRule ^ https://{host}%{{REQUEST_URI}} [L,R=301]
+RewriteCond %{{HTTP_HOST}} ^www\\. [NC]
+RewriteRule ^ https://{host}%{{REQUEST_URI}} [L,R=301]
+# /index.html is the same page as /
+RewriteCond %{{THE_REQUEST}} \\s/(.*/)?index\\.html[\\s?] [NC]
+RewriteRule ^(.*/)?index\\.html$ /$1 [L,R=301]
+
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/plain text/css text/xml application/xml application/javascript application/json application/manifest+json image/svg+xml
+</IfModule>
+
+# Fingerprinted css/js (/assets) never change, so they cache for a year. Images and fonts for a month. Pages are always re-checked.
+<IfModule mod_expires.c>
+  ExpiresActive On
+  ExpiresByType image/png "access plus 1 month"
+  ExpiresByType image/jpeg "access plus 1 month"
+  ExpiresByType image/x-icon "access plus 1 month"
+  ExpiresByType font/woff2 "access plus 1 year"
+  ExpiresByType text/css "access plus 1 year"
+  ExpiresByType application/javascript "access plus 1 year"
+  ExpiresByType text/javascript "access plus 1 year"
+  ExpiresByType text/html "access plus 0 seconds"
+  ExpiresByType application/xml "access plus 1 day"
+  ExpiresByType image/webp "access plus 1 month"
+  ExpiresByType application/manifest+json "access plus 1 week"
+</IfModule>
+
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set X-Frame-Options "SAMEORIGIN"
+  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
+</IfModule>
+''')
+print("built",len(urls),"pages ->",OUT)
