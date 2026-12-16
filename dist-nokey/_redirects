@@ -1,0 +1,10 @@
+/mentor /join/?path=mentor 302
+/mentors/join /join/?path=mentor 302
+/partner /join/?path=partner 302
+/partners /join/?path=partner 302
+/support /join/?path=support 302
+/fund /join/?path=support 302
+/qr /join/?ref=qr 302
+/whatsapp /join/?ref=whatsapp 302
+/apply /research/ 302
+/projects /research/ 302

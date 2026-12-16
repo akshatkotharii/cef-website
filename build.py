@@ -14,14 +14,16 @@ def wr(p,s):
     os.makedirs(os.path.dirname(p) or ".",exist_ok=True);open(p,"w",encoding="utf8").write(s)
 # ---- form schema for the server: the Cloudflare function checks answers against the same FORMS as the page
 _js=f"""const vm=require('vm'),fs=require('fs');const c={{}};vm.createContext(c);
-vm.runInContext(fs.readFileSync({json.dumps(content_path)},'utf8')+';this.__F=FORMS;this.__C=CONFIG',c);
+vm.runInContext(fs.readFileSync({json.dumps(content_path)},'utf8')+';this.__F=FORMS;this.__C=CONFIG;this.__P=PROBLEMS;this.__R=(typeof ROUND!=="undefined")?ROUND:{{}}',c);
 const strip=fs=>fs.flatMap(f=>f.t==='more'?strip(f.f):f.t==='head'?[]:[f]).map(f=>({{n:f.n,t:f.t,l:f.l,req:!!f.req,max:f.max||0,o:f.o||null,from:f.from||null,when:f.when||null}}));
 const out={{}};for(const k in c.__F)out[k]={{sheet:c.__F[k].sheet,title:c.__F[k].title,done:c.__F[k].done||'',next:c.__F[k].next||[],fields:strip(c.__F[k].fields)}};
-process.stdout.write(JSON.stringify({{forms:out,site:{{url:c.__C.siteUrl,whatsapp:c.__C.whatsappUrl||'',email:c.__C.contactEmail}}}}));"""
+const P={{}};for(const p of c.__P)if(p.code&&p.short)P[p.slug]={{slug:p.slug,code:p.code,short:p.short,title:p.title,status:p.status,deadline:p.deadline||null,agree:p.agree||null,privateRepo:!!p.privateRepo,parts:p.parts||null}};
+const fd=s=>s?new Date(s+'T12:00:00Z').toLocaleDateString('en-GB',{{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}}):'';
+process.stdout.write(JSON.stringify({{forms:out,site:{{url:c.__C.siteUrl,whatsapp:c.__C.whatsappUrl||'',email:c.__C.contactEmail}},projects:P,round:{{replyByText:fd(c.__R.replyBy)||'the date on the page',kickoffText:fd(c.__R.kickoff),starter:c.__R.starter||''}}}}));"""
 _r=subprocess.run(["node","-e",_js],capture_output=True,text=True,check=True)
 os.makedirs("lib",exist_ok=True)
 _g=json.loads(_r.stdout)
-open("lib/forms.gen.js","w",encoding="utf8").write("/* Made by build.py from FORMS and CONFIG in src/js/content.js. Do not edit by hand. */\nexport default "+json.dumps(_g["forms"],ensure_ascii=False)+";\nexport const SITE = "+json.dumps(_g["site"],ensure_ascii=False)+";\n")
+open("lib/forms.gen.js","w",encoding="utf8").write("/* Made by build.py from FORMS and CONFIG in src/js/content.js. Do not edit by hand. */\nexport default "+json.dumps(_g["forms"],ensure_ascii=False)+";\nexport const SITE = "+json.dumps(_g["site"],ensure_ascii=False)+";\nexport const PROJECTS = "+json.dumps(_g["projects"],ensure_ascii=False)+";\nexport const ROUND = "+json.dumps(_g["round"],ensure_ascii=False)+";\n")
 # ---- static files
 for d in("fonts","img"):shutil.copytree(os.path.join(SRC,d),os.path.join(OUT,d))
 from PIL import Image
@@ -68,7 +70,7 @@ with sync_playwright() as pw:
     errs=[];pg.on("pageerror",lambda e:print("PAGEERR",e.stack if hasattr(e,"stack") else e));pg.on("console",lambda m:print("CONSOLE",m.text) if m.type=="error" else None)
     pg.goto(f"http://127.0.0.1:{port}/");pg.wait_for_function("() => !!window.CEF");
     routes=pg.evaluate("window.CEF.routes")
-    toks=["home","join","research","events","insights","community","about","leadership","mentors"]+["p-"+r.strip("/").split("/")[1] for r in routes if r.count("/")==3]
+    toks=["home","join","research","events","insights","community","about","leadership","mentors"]+["p-"+r.strip("/").split("/")[1] for r in routes if r.count("/")==3]+["s-"+r.strip("/").split("/")[1] for r in routes if r.count("/")==4 and r.endswith("/submit/")]
     for tok in toks+["notfound"]:
         pg.goto(f"http://127.0.0.1:{port}/");pg.wait_for_function("() => !!window.__cefPage")
         pages[tok]=pg.evaluate("t=>window.__cefPage(t)",tok)

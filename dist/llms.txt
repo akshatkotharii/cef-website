@@ -13,3 +13,5 @@ Clean Energy Forum is a global community of students, academics and practitioner
 - [About Clean Energy Forum](https://cleanenergyforum.in/about/): Our vision is a clean, equitable and resilient energy future. Our mission is to bring students, academics and practitioners together to build solutions.
 - [Leadership Team](https://cleanenergyforum.in/leadership/): Meet the people behind Clean Energy Forum: our mentor, our chair and the leads for research and entrepreneurship, events and socials.
 - [Clean Energy Mentors](https://cleanenergyforum.in/mentors/): Meet the faculty and researchers who mentor Clean Energy Forum, guiding teams from research design through to real, working projects.
+- [Problem 01: 6,000 cool roofs. Are they really there?](https://cleanenergyforum.in/research/cool-roofs/): Write code that finds, measures and checks roofs from satellite images.
+- [Problem 02: Everyone checks the AQI. Almost no one acts.](https://cleanenergyforum.in/research/clean-air/): Build a WhatsApp bot that tells people what to actually do when the air turns bad.

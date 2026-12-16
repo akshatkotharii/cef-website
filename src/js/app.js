@@ -48,6 +48,13 @@ const cover=(k,s)=>{const id="ag"+(_g++);return `<span class="cover" aria-hidden
 
 /* Line icons, 24x24 grid */
 const ICON={
+ pin:'<path d="M20 10c0 4.99-5.54 10.19-7.4 11.79a1 1 0 0 1-1.2 0C9.54 20.19 4 14.99 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>',
+ scan:'<path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/><path d="m16 16-1.9-1.9"/>',
+ ruler:'<path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2M11.5 9.5l2-2M8.5 6.5l2-2M17.5 15.5l2-2"/>',
+ sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
+ wave:'<path d="M12.8 19.6A2 2 0 1 0 14 16H2M17.5 8a2.5 2.5 0 1 1 2 4H2M9.8 4.4A2 2 0 1 1 11 8H2"/>',
+ bot:'<path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2M20 14h2M15 13v2M9 13v2"/>',
+ check:'<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
  calendar:'<path d="M8 2v4M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>',
  doc:'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4M10 9H8M16 13H8M16 17H8"/>',
  student:'<path d="M21.42 10.92a1 1 0 0 0-.02-1.84L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.83l8.57 3.91a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/>',
@@ -66,15 +73,16 @@ const icon=k=>`<span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24">${I
 
 /* ═════════ ADDRESSES · every page has its own real URL ═════════ */
 const PATHS={home:"/",join:"/join/",research:"/research/",events:"/events/",insights:"/dispatches/",community:"/community/",about:"/about/",leadership:"/leadership/",mentors:"/mentors/"};
-const urlOf=t=>t.startsWith("p-")?`/research/${t.slice(2)}/`:(PATHS[t]||"/");
+const urlOf=t=>t.startsWith("p-")?`/research/${t.slice(2)}/`:t.startsWith("s-")?`/research/${t.slice(2)}/submit/`:(PATHS[t]||"/");
 const tokOf=path=>{
   let p=path.replace(/index\.html$/,"");if(!p.endsWith("/"))p+="/";
   const hit=Object.keys(PATHS).find(k=>PATHS[k]===p);if(hit)return hit;
+  const s=p.match(/^\/research\/([^/]+)\/submit\/$/);if(s)return "s-"+decodeURIComponent(s[1]);
   const m=p.match(/^\/research\/([^/]+)\/$/);return m?"p-"+decodeURIComponent(m[1]):null;
 };
 
 /* ═════════ DERIVED STATE ═════════ */
-PROBLEMS.forEach(p=>{p.state=(p.status==="Open"&&p.closes&&new Date(p.closes+"T23:59:59")<new Date())?"Closed":p.status});
+PROBLEMS.forEach(p=>{const end=p.deadline?Date.parse(p.deadline):p.closes?Date.parse(p.closes+"T23:59:59+05:30"):Infinity;p.state=(p.status==="Open"&&end<Date.now())?"Closed":p.status});
 const isOpen=p=>p.state==="Open";
 const fmtDate=iso=>new Date(iso+"T12:00:00").toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"});
 const spots=n=>`${n} ${n===1?"spot":"spots"}`;
@@ -162,6 +170,7 @@ ${list.length?`<div class="grid even">${list.map(p=>problemTile(p)).join("")}</d
 research:()=>{
   if(!PROBLEMS.length)return `${pageHero("Research")}${openHtml()}
 <section class="section alt" id="s-problems"><div class="wrap"><div class="sec-head"><h2>Problem statements</h2></div>${stepsHtml()}${soonPanel("research",proposeBtn(),3)}</div></section>`;
+  if(PROBLEMS.some(WIN))return `${pageHero("Research")}${openHtml()}${roundHtml()}`;
   const states=["Open","In progress","Completed","Closed"].filter(s=>PROBLEMS.some(p=>p.state===s));
   return `${pageHero("Research")}${openHtml()}
 <section class="section alt" id="s-problems"><div class="wrap" data-gallery>
@@ -215,15 +224,17 @@ const ERRS={email:"Please enter a valid email address.",url:"Please enter a full
 function fieldHtml(fid,f,opt={}){
   if(f.t==="head")return `<h3 class="fhead">${f.l}</h3>`;
   if(f.t==="more")return `<details class="more"><summary>${f.l} <span class="opt">Optional</span></summary><div class="fgrid">${f.f.map(x=>fieldHtml(fid,x,{...opt,inMore:1})).join("")}</div></details>`;
+  if(f.from&&!opt[f.from])return "";
   const id=`${fid}-${f.n}`,when=f.when?` data-when="${f.when[0]}:${f.when[1]}"`:"",tag=f.req?(f.hint&&f.hint!=="Optional"?`<span class="opt">${f.hint}</span>`:""):`<span class="opt">${f.hint||"Optional"}</span>`;
   const err=`<p class="ferr" id="${id}-e" hidden>${ERRS[f.t]||ERRS.text}</p>`;
   if(f.t==="chips"||f.t==="choice"){
     const opts=f.from?(opt[f.from]||[]):f.o;if(!opts.length)return "";
     const type=f.t==="chips"?"checkbox":"radio";
     return `<fieldset class="fld full" data-f="${f.n}"${when}${f.req?' data-req="1"':""}><legend>${f.l} ${tag}</legend><div class="chips${type==="radio"?" one":""}">${opts.map(o=>`<label class="chip"><input type="${type}" name="${f.n}" value="${esc(o[0])}"${f.def===o[0]?" checked":""}><span>${o[1]}</span></label>`).join("")}</div>${err}</fieldset>`}
-  if(f.t==="check"){if(f.from&&!opt[f.from])return "";return `<div class="fld full" data-f="${f.n}"${when}><label class="chk"><input type="checkbox" id="${id}" name="${f.n}" value="yes"${f.req?" required":""}${f.on?" checked":""}><span>${f.from?opt[f.from]:f.l}</span></label>${err}</div>`}
+  if(f.t==="check")return `<div class="fld full" data-f="${f.n}"${when}><label class="chk"><input type="checkbox" id="${id}" name="${f.n}" value="yes"${f.req?" required":""}${f.on?" checked":""}><span>${typeof opt[f.from]==="string"?opt[f.from]:f.l}</span></label>${f.note?`<p class="fnote2">${f.note}</p>`:""}${err}</div>`;
+  if(f.t==="agree"){const a=opt[f.from];return `<div class="fld full agreebox" data-f="${f.n}"${when}><p class="ag-t">${a.title}<span>${a.id}</span></p><p class="ag-x">${a.text}</p><label class="chk"><input type="checkbox" id="${id}" name="${f.n}" value="yes" required><span>I have read and agree to the ${a.title.toLowerCase()}.</span></label><p class="ferr" id="${id}-e" hidden>Please tick to accept.</p></div>`}
   if(f.t==="people"){
-    const row=i=>`<div class="prow"><input aria-label="Teammate ${i} name" data-k="name" placeholder="Name" maxlength="100" autocomplete="off"><input aria-label="Teammate ${i} email" data-k="email" type="email" inputmode="email" placeholder="Email" maxlength="160" autocomplete="off"><input aria-label="Teammate ${i} college or role" data-k="org" placeholder="College or role" maxlength="120" autocomplete="off"><button type="button" class="prm" aria-label="Remove teammate ${i}">×</button></div>`;
+    const row=i=>`<div class="prow"><input aria-label="Teammate ${i} name" data-k="name" placeholder="Name" maxlength="100" autocomplete="off"><input aria-label="Teammate ${i} email" data-k="email" type="email" inputmode="email" placeholder="Email" maxlength="160" autocomplete="off"><button type="button" class="prm" aria-label="Remove teammate ${i}">×</button></div>`;
     return `<fieldset class="fld full pfield" data-f="${f.n}"${when}${f.req?' data-req="1"':""} data-max="${f.max||3}"><legend>${f.l} ${tag}</legend><div class="prows">${row(1)}</div><button type="button" class="addp">+ Add a teammate</button><p class="ferr" id="${id}-e" hidden>Add each teammate's name and a valid email.</p></fieldset>`}
   const common=`id="${id}" name="${f.n}"${f.req?" required":""}${f.max?` maxlength="${f.max}"`:""}${f.ac?` autocomplete="${f.ac}"`:""}${f.ph?` placeholder="${esc(f.ph)}"`:(f.t==="url"?' placeholder="https://"':"")} aria-describedby="${id}-e"`;
   const ctl=f.t==="textarea"?`<textarea ${common} rows="${f.rows||3}"></textarea>`:`<input type="${f.t==="text"?"text":f.t}" ${common}${f.t==="email"?' inputmode="email"':f.t==="url"?' inputmode="url"':""}>`;
@@ -231,14 +242,14 @@ function fieldHtml(fid,f,opt={}){
 }
 function formHtml(key,opt={}){
   const F=FORMS[key];
-  return `<form class="cform" id="f-${key}" data-form="${key}"${opt.project?` data-project="${esc(opt.project)}"`:""} novalidate><div class="fgrid">${F.fields.map(f=>fieldHtml(key,f,opt)).join("")}</div>
+  return `<form class="cform" id="f-${key}" data-form="${key}"${opt.project?` data-project="${esc(opt.project)}"`:""}${opt.slug?` data-slug="${esc(opt.slug)}"`:""} novalidate><div class="fgrid">${F.fields.map(f=>fieldHtml(key,f,opt)).join("")}</div>
 <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true"><div class="ts"></div>
 <p class="ferr fsend" role="alert" hidden></p>
 <div class="jacts"><button class="btn btn-primary fsubmit" type="submit"><span>${F.submit}</span>${ARR}</button></div>
 <p class="fnote">${F.note?F.note+" ":""}We use your details only to contact you about Clean Energy Forum. We never sell or share them.</p></form>
 <div class="jdone" hidden tabindex="-1"><div class="tick"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
-<h2 class="jdone-t">Thank you.</h2><p>${F.done}</p>
-<div class="jacts">${key!=="apply"&&CONFIG.whatsappUrl?`<a class="btn btn-primary" href="${CONFIG.whatsappUrl}" target="_blank" rel="noopener">Join our WhatsApp community${ARR}</a>`:""}${key!=="apply"?`<button class="btn${CONFIG.whatsappUrl?"":" btn-primary"}" type="button" data-share>Invite someone</button><a class="btn btn-ghost" href="/">Back to the home page</a>`:`<a class="btn btn-primary" href="/research/">See all projects</a><button class="btn" type="button" data-share data-url="${location.href.split("#")[0]}">Invite a friend to apply</button>`}</div></div>`;
+<h2 class="jdone-t">Thank you.</h2>${key==="apply"?`<p class="jdone-id" hidden>Your application ID <b></b></p>`:""}<p>${F.done}</p>${key==="apply"?`<p class="jdone-team" hidden>We’ve also emailed your teammates the rules and your application ID.</p><p class="fnote">Check your inbox (and spam folder) for the confirmation email.</p>`:""}
+<div class="jacts">${!["apply","submit"].includes(key)&&CONFIG.whatsappUrl?`<a class="btn btn-primary" href="${CONFIG.whatsappUrl}" target="_blank" rel="noopener">Join our WhatsApp community${ARR}</a>`:""}${key==="submit"?`<a class="btn btn-primary" href="/research/">Back to Research</a>`:key!=="apply"?`<button class="btn${CONFIG.whatsappUrl?"":" btn-primary"}" type="button" data-share>Invite someone</button><a class="btn btn-ghost" href="/">Back to the home page</a>`:`<button class="btn btn-primary" type="button" data-share data-url="${opt.slug?SITE+"/research/"+opt.slug+"/?ref=share":""}" data-text="${esc(opt.project||"")}: I just applied. You should too.">Tell a friend</button><a class="btn btn-ghost" href="/research/">See the other problem</a>`}</div></div>`;
 }
 const PATHKEYS=["community","mentor","partner","support"];
 P.join=()=>`<section class="phero jhero cells"><div class="wrap"><h1 data-split>${JOINPAGE.title}</h1><p class="phero-sub">${JOINPAGE.lead}</p></div></section>
@@ -252,7 +263,138 @@ ${PATHKEYS.map((k,i)=>{const F=FORMS[k];return `<div class="join" data-panel="${
 
 P.notfound=()=>`${pageHero("Page not found")}<section class="section"><div class="wrap"><p class="about">That page does not exist or has moved. Head back to the home page, or explore the forum from the menu above.</p><p style="margin-top:28px"><a class="btn btn-primary" href="/">Go to the home page</a></p></div></section>`;
 
+/* ═════════ WINTER RESEARCH PROBLEMS · Research page block, problem pages, submission pages ═════════ */
+const WIN=p=>!!(p&&p.code&&p.hero);
+const IST=iso=>new Date(iso);
+const dShort=d=>d.toLocaleDateString("en-GB",{day:"numeric",month:"short",timeZone:"Asia/Kolkata"});
+const dLong=iso=>new Date(iso.length>10?iso:iso+"T12:00:00+05:30").toLocaleDateString("en-GB",{day:"numeric",month:"long",timeZone:"Asia/Kolkata"});
+const deadlineText=iso=>{const d=IST(iso);return `${d.toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short",timeZone:"Asia/Kolkata"})}, ${d.toLocaleTimeString("en-GB",{hour:"numeric",minute:"2-digit",hour12:true,timeZone:"Asia/Kolkata"}).replace(" "," ")} IST`};
+const weekRange=i=>{const s=new Date(ROUND.kickoff+"T12:00:00+05:30");s.setUTCDate(s.getUTCDate()+7*i);const e=new Date(s);e.setUTCDate(e.getUTCDate()+6);return `${dShort(s)} – ${dShort(e)}`};
+const countdown=(iso,cls="")=>`<span class="cdown ${cls}" data-countdown="${iso}" role="timer" aria-live="off"><i class="cd-dot"></i><span class="cd-txt">Applications close ${deadlineText(iso)}</span></span>`;
+
+/* animated illustrations (all illustrative, never the confidential homes) */
+function roofsArt(mini){
+  const roofs=[[40,40,64,50,"#7d5a48"],[118,36,58,56,"#5d6360"],[186,44,70,46,"#8a8f8a"],[40,108,60,52,"#e6e8e3"],[112,112,66,46,"#6f5446"],[190,104,56,58,"#585e5b"],
+    [330,40,62,52,"#6a706c"],[404,36,66,58,"#8a5d47"],[482,42,58,50,"#d5d6cd"],[330,110,58,54,"#5c615e"],[402,118,70,54,"#e9ece8"],[486,108,60,58,"#755446"],
+    [40,268,66,54,"#5d6360"],[118,262,58,60,"#d9dbd3"],[188,270,64,50,"#7f5947"],[40,336,60,58,"#6a706c"],[112,338,70,52,"#565c59"],[194,332,56,60,"#a9aaa0"],
+    [330,266,64,56,"#8a5d47"],[406,270,62,52,"#5e6461"],[480,262,66,60,"#e4e6e1"],[332,338,58,54,"#6e5345"],[402,334,70,58,"#5a605d"],[484,340,60,52,"#7b7f7a"]];
+  const trees=[[100,92],[176,170],[262,150],[470,170],[300,330],[560,250],[20,240],[392,250]];
+  return `<svg class="art art-roofs${mini?" mini":""}" viewBox="0 0 600 420" role="img" aria-label="Illustration: a satellite view of rooftops. A GPS pin lands beside a roof, a scanner finds the roof, measures it and checks its reflectivity.">
+<defs><pattern id="g${mini?1:0}" width="30" height="30" patternUnits="userSpaceOnUse"><path d="M30 0H0V30" fill="none" stroke="#fff" stroke-opacity=".05"/></pattern>
+<radialGradient id="vg${mini?1:0}" cx=".5" cy=".5" r=".75"><stop offset=".6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".45"/></radialGradient></defs>
+<rect width="600" height="420" fill="#2a322d"/><rect x="0" y="182" width="600" height="58" fill="#3a413d"/><rect x="280" y="0" width="34" height="420" fill="#3a413d"/>
+<path d="M0 211H600M297 0V420" stroke="#d8d2b0" stroke-opacity=".35" stroke-width="2" stroke-dasharray="14 12"/>
+${trees.map(t=>`<circle cx="${t[0]}" cy="${t[1]}" r="13" fill="#2f4a36"/><circle cx="${t[0]-4}" cy="${t[1]-4}" r="7" fill="#3b5b42"/>`).join("")}
+${roofs.map((r,i)=>`<g class="rf"><rect x="${r[0]}" y="${r[1]}" width="${r[2]}" height="${r[3]}" rx="2" fill="${r[4]}"/><path d="M${r[0]} ${r[1]+r[3]/2}H${r[0]+r[2]}" stroke="#000" stroke-opacity=".12"/></g>`).join("")}
+<rect width="600" height="420" fill="url(#g${mini?1:0})"/>
+<g class="hit"><rect x="402" y="118" width="70" height="54" rx="2" fill="#7CF2B0" fill-opacity=".28" stroke="#7CF2B0" stroke-width="3"/></g>
+<g class="scan"><rect x="-38" y="-30" width="76" height="60" fill="none" stroke="#7CF2B0" stroke-width="2.5" stroke-dasharray="8 6"/><path d="M-38 -18V-30H-26M26 -30H38V-18M38 18V30H26M-26 30H-38V18" fill="none" stroke="#7CF2B0" stroke-width="4"/></g>
+<g class="pin"><circle class="ring" cx="0" cy="0" r="10" fill="none" stroke="#FF6B5B" stroke-width="2"/><path d="M0 0c-9-11-14-18-14-25a14 14 0 0 1 28 0c0 7-5 14-14 25Z" fill="#FF6B5B" stroke="#fff" stroke-width="2"/><circle cx="0" cy="-25" r="5" fill="#fff"/></g>
+${mini?"":`<g class="readout"><rect x="372" y="250" width="200" height="132" rx="12" fill="#0f1a14" fill-opacity=".86" stroke="#7CF2B0" stroke-opacity=".5"/>
+<text x="390" y="278" class="ro ro1">✓ Roof found · 9 m off</text><text x="390" y="304" class="ro ro2">Area  ≈ 38 m²</text><text x="390" y="330" class="ro ro3">Reflectivity  0.71</text><text x="390" y="356" class="ro ro4 good">Still cool ✓  ·  conf. 92%</text></g>`}
+<rect width="600" height="420" fill="url(#vg${mini?1:0})"/>
+<text x="16" y="404" class="tag">Illustrative image</text></svg>`;
+}
+function airArt(mini){
+  const segs=[["#4CAF50",0],["#9CCC65",1],["#FFEB3B",2],["#FF9800",3],["#E53935",4],["#7B1F1F",5]];
+  const arc=(i)=>{const a0=Math.PI*(1-i/6),a1=Math.PI*(1-(i+1)/6),r=86,cx=150,cy=250;return `M${cx+r*Math.cos(a0)} ${cy-r*Math.sin(a0)}A${r} ${r} 0 0 1 ${cx+r*Math.cos(a1)} ${cy-r*Math.sin(a1)}`};
+  return `<svg class="art art-air${mini?" mini":""}" viewBox="0 0 600 420" role="img" aria-label="Illustration: a smoggy skyline, an air quality gauge swinging to Very Poor, and a phone receiving a chat message with one clear action.">
+<defs><linearGradient id="sk${mini?1:0}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a89f8e"/><stop offset="1" stop-color="#d8d1c2"/></linearGradient></defs>
+<rect width="600" height="420" fill="url(#sk${mini?1:0})"/>
+<circle cx="470" cy="90" r="34" fill="#f3e2b8" fill-opacity=".55"/>
+<path d="M0 330V250h30v-40h26v40h18v-70h34v70h20v-30h28v30h22v-90h30v90h16v-50h30v50h26v-20h40v20h18v-110h36v110h22v-60h30v60h28v-30h34v30h30v-80h34v80h10v80Z" fill="#8a8274"/>
+<path d="M0 360V300h40v-30h30v30h50v-50h40v50h60v-20h50v20h70v-40h40v40h60v-30h50v30h70v60Z" fill="#6f685c"/>
+<g class="smog"><rect x="-200" y="150" width="1000" height="60" rx="30" fill="#efe7d6" fill-opacity=".35"/><rect x="-300" y="230" width="1100" height="80" rx="40" fill="#e7ddc8" fill-opacity=".4"/></g>
+<rect x="0" y="360" width="600" height="60" fill="#5c564c"/>
+<g class="gauge"><path d="M60 250a90 90 0 0 1 180 0" fill="#fff" fill-opacity=".75"/>${segs.map(s=>`<path d="${arc(s[1])}" stroke="${s[0]}" stroke-width="16" fill="none"/>`).join("")}
+<g class="needle"><path d="M150 250L150 178" stroke="#1d1d1d" stroke-width="5" stroke-linecap="round"/><circle cx="150" cy="250" r="9" fill="#1d1d1d"/></g>
+<text x="150" y="292" text-anchor="middle" class="aqi">AQI 342</text><text x="150" y="314" text-anchor="middle" class="aqil">Very poor</text></g>
+${mini?"":`<g class="phone"><rect x="352" y="64" width="208" height="330" rx="26" fill="#111"/><rect x="362" y="76" width="188" height="306" rx="18" fill="#ECE5DD"/>
+<rect x="362" y="76" width="188" height="40" rx="18" fill="#13623C"/><rect x="362" y="100" width="188" height="16" fill="#13623C"/><circle cx="384" cy="96" r="10" fill="#fff" fill-opacity=".9"/><text x="400" y="101" class="ph-h">Clean Air bot</text>
+<g class="b b1"><rect x="434" y="130" width="104" height="30" rx="10" fill="#DCF8C6"/><text x="444" y="150" class="ph">Air today? 🙂</text></g>
+<g class="b b2"><rect x="372" y="172" width="168" height="62" rx="10" fill="#fff"/><text x="382" y="192" class="ph">Air is <tspan font-weight="700" fill="#B3261E">Very Poor</tspan> near</text><text x="382" y="210" class="ph">you today (AQI 342).</text></g>
+<g class="b b3"><rect x="372" y="244" width="168" height="62" rx="10" fill="#fff"/><text x="382" y="264" class="ph">✅ Close windows by 7pm.</text><text x="382" y="282" class="ph">Run a purifier if you</text><text x="382" y="298" class="ph">have one.</text></g>
+<g class="b b4"><rect x="372" y="316" width="168" height="44" rx="10" fill="#fff"/><text x="382" y="336" class="ph">🏃 Skip the outdoor run;</text><text x="382" y="352" class="ph">try indoors today.</text></g></g>`}
+<text x="16" y="404" class="tag">${mini?"Illustrative image":"Example chat"}</text></svg>`;
+}
+const artFor=(p,mini)=>p.poster?`<img class="poster" src="${p.poster}" alt="Poster: ${esc(p.title)}" width="1080" height="1350" ${mini?'loading="lazy"':'fetchpriority="high"'} decoding="async">`:(p.visual==="air"?airArt(mini):roofsArt(mini));
+
+/* Research page: the round banner and the two problem cards */
+const steps5=()=>`<ol class="steps5" data-draw>${ROUND.steps.map((s,i)=>`<li style="--k:${i}"><span class="sn">${i+1}</span><b>${s[0]}</b><small>${s[1]}</small></li>`).join("")}</ol>`;
+function roundHtml(){
+  const ps=PROBLEMS.filter(WIN),open=ps.some(isOpen);
+  return `<section class="section round" id="s-problems"><div class="wrap">
+<div class="rbanner"><p class="eyebrow rb-l">${ROUND.label.toUpperCase()} · ${open?"APPLICATIONS OPEN":"APPLICATIONS CLOSED"}</p>
+<h2>${ROUND.heading}</h2><p class="rb-line">${ROUND.line}</p>${open?countdown(ROUND.deadline,"big"):""}</div>
+<div class="pcards">${ps.map(p=>`<a class="pcard" href="${urlOf("p-"+p.slug)}"><div class="pc-art">${artFor(p,true)}<span class="pc-no">Problem ${p.no}</span></div>
+<div class="pc-body"><h3>${p.title}</h3><p>${p.desc}</p><span class="pc-chips">${p.chips.map(c=>`<em>${c}</em>`).join("")}</span><span class="go">See the problem${ARR}</span></div></a>`).join("")}</div>
+<div class="rhow"><h3>How it works</h3>${steps5()}<p class="honest">${ROUND.honest}</p></div>
+<div class="acts rb-acts"><a class="btn btn-ghost" href="/join/?path=mentor&help=problem">Propose a problem</a><a class="btn btn-ghost" href="/join/?wants=projects">Tell me about the next round</a></div>
+</div></section>`;
+}
+
+/* a problem page: the same 11 sections, in the same order, for every problem */
+function winter(p){
+  const i=PROBLEMS.indexOf(p),open=isOpen(p),other=PROBLEMS.filter(WIN).find(x=>x!==p);
+  const H=(n,t)=>`<p class="snum">${String(n).padStart(2,"0")}</p><h2>${t}</h2>`;
+  const flow=`<ol class="flow" data-draw>${p.flow.map((f,k)=>`<li style="--k:${k}"><span class="fl-i">${icon(f[0])}</span><b>${f[1]}</b></li>`).join(`<li class="fl-a" aria-hidden="true"><svg viewBox="0 0 60 12"><path d="M0 6H54M48 1l6 5-6 5"/></svg></li>`)}</ol>`;
+  const stats=p.stats?`<div class="stats" data-draw>${p.stats.map((s,k)=>`<div class="stat" style="--v:${s[0]};--k:${k}"><b>${s[0]}%</b><span>${s[1]}</span><i><i></i></i></div>`).join("")}</div>`:"";
+  return `
+<section class="whero"><div class="wrap wh-grid">
+<div class="wh-copy"><a class="crumb" href="/research/"><svg class="arr" style="transform:scaleX(-1)" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8h10"/><path d="M8.5 3.5 13 8l-4.5 4.5"/></svg>Research</a>
+<p class="eyebrow">Problem ${p.no} · ${ROUND.label}</p><h1 data-split>${p.title}</h1><p class="wh-line">${p.hero}</p>
+<span class="pc-chips">${p.chips.map(c=>`<em>${c}</em>`).join("")}</span>
+<div class="wh-cta">${open?`<a class="btn btn-primary" href="#apply">Apply now${ARR}</a>`:`<span class="btn btn-ghost" aria-disabled="true">Applications closed</span>`}<button type="button" class="btn btn-ghost" data-share data-url="${SITE+urlOf("p-"+p.slug)}?ref=share" data-text="${esc(p.title)} ${esc(p.desc)}">Share</button></div>
+${open?countdown(p.deadline||ROUND.deadline):""}</div>
+<div class="wh-art">${artFor(p,false)}</div></div></section>
+<div class="wbody wrap">
+<section class="wsec" id="problem">${H(2,"The problem")}<div class="wp-lines">${p.problem.map((l,k)=>`<p style="--k:${k}">${l}</p>`).join("")}</div>${stats}${p.allCode?`<p class="callout">${p.allCode}</p>`:""}</section>
+<section class="wsec" id="how">${H(3,"How it works")}${flow}</section>
+<section class="wsec split" id="build"><div>${H(4,"What you’ll build")}<p class="big">${p.build}</p></div>
+<div>${H(5,"What you hand in")}<ul class="handin">${p.handin.map(h=>`<li>${icon("check")}<span>${h}</span></li>`).join("")}</ul></div></section>
+<section class="wsec split" id="learn"><div>${H(6,"You’ll learn as you go")}<span class="ltags">${p.learn.map(l=>`<em>${l}</em>`).join("")}</span></div>
+<div>${H(7,"All you need")}<p class="big">${p.need}</p></div></section>
+<section class="wsec" id="weeks">${H(8,"Your five weeks")}<ol class="weeks" data-draw>${p.weeks.map((w,k)=>`<li class="${k===4?"rev":""}${w[1]==="Check-in"?" chk":""}" style="--k:${k}"><span class="wk">${k===4?"Week 5":"Week "+(k+1)}</span><b>${w[0]}</b><small>${weekRange(k)}</small>${w[1]==="Check-in"?`<span class="flag">Check-in</span>`:""}</li>`).join("")}</ol>
+<p class="fnote">Kick-off ${dLong(ROUND.kickoff)}. Online, at times that suit your team.</p></section>
+<section class="wsec split" id="mentor"><div>${H(9,"Your mentor")}<div class="mcard">${p.mentor.photo?`<img src="${p.mentor.photo}" alt="${esc(p.mentor.name)}" width="120" height="120" loading="lazy">`:`<span class="mono" aria-hidden="true">${p.mentor.name.split(" ").map(w=>w[0]).join("")}</span>`}<div><b>${p.mentor.name}</b><span>${p.mentor.role}</span><p>${p.mentor.line}</p></div></div></div>
+<div id="rules">${H(10,"Rules")}<div class="rules"><p class="ag-t">${p.agree.title}<span>${p.agree.id}</span></p><p>${p.agree.text}</p>
+<p class="rules-more">Also: give ${p.commit}, attend the week 2 check-in and the week 5 review${p.privateRepo?", and keep your code in a private repository shared only with the mentor":""}. Teams are up to 3 people; one person applies for the team and confirms everyone agrees.</p></div></div></section>
+<section class="wsec split" id="get"><div>${H(11,"What you get")}<ul class="handin">${ROUND.get.map(g=>`<li>${icon("check")}<span>${g}</span></li>`).join("")}</ul></div>
+<div><p class="snum">&nbsp;</p><h2>What this isn’t</h2><p class="big muted">${ROUND.isnt}</p></div></section>
+<section class="wsec" id="faq"><h2>Questions</h2><div class="faq">${ROUND.faq.map(q=>`<details><summary>${q[0]}</summary><p>${rich(q[1])}</p></details>`).join("")}</div></section>
+${open?`<section class="wsec apply-sec" id="apply" data-slug="${p.slug}"><p class="snum">Apply</p><h2>Apply for Problem ${p.no}</h2>
+<p class="apply-lead">About 3 minutes. Alone or as a team of up to 3: one person applies for the whole team. ${p.deadline?`Closes ${deadlineText(p.deadline)}.`:""}</p>
+<div class="jcard">${formHtml("apply",{project:p.title,slug:p.slug,agree:p.agree})}</div></section>`:`<section class="wsec" id="apply"><h2>Applications are closed</h2><p class="big muted">Want to hear about the next round?</p><p><a class="btn btn-primary" href="/join/?wants=projects">Tell me about the next round</a></p></section>`}
+${other?`<a class="other" href="${urlOf("p-"+other.slug)}"><span>Problem ${other.no}</span><b>${other.title}</b>${ARR}</a>`:""}
+</div>
+${open?`<a class="sticky-apply" href="#apply"><span>Apply for Problem ${p.no}</span>${ARR}</a>`:""}`;
+}
+
+/* week-5 submissions: /research/<problem>/submit/ (not listed in search engines) */
+function submitPage(p){
+  return `<section class="phero"><div class="wrap"><a class="crumb" href="${urlOf("p-"+p.slug)}"><svg class="arr" style="transform:scaleX(-1)" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8h10"/><path d="M8.5 3.5 13 8l-4.5 4.5"/></svg>Problem ${p.no}</a>
+<h1>Submit your work</h1><p class="phero-sub">${p.short} · for accepted teams. One person submits for the team; submitting again replaces the earlier one.</p></div></section>
+<section class="section" data-slug="${p.slug}"><div class="wrap join"><div class="jcard">${formHtml("submit",{project:p.title,slug:p.slug,privateRepo:p.privateRepo})}</div>
+<aside class="jside"><h2 class="jsh">What to hand in</h2><ul class="handin">${p.handin.map(h=>`<li>${icon("check")}<span>${h}</span></li>`).join("")}</ul>
+${p.privateRepo?`<p class="rules-more">Keep your code in a <b>private</b> repository and share it only with the mentor. Never upload the homes, coordinates or images anywhere public.</p>`:""}
+<p class="jmail">Problems? Write to <a class="ilink" data-email href="mailto:${CONFIG.contactEmail}">${CONFIG.contactEmail}</a></p></aside></div></section>`;
+}
+
+/* live countdowns and the sticky Apply button */
+let _cdT=null,_stickyIO=null;
+function enhanceWinter(root){
+  clearInterval(_cdT);const cds=$$("[data-countdown]",root);
+  if(cds.length){const tick=()=>cds.forEach(el=>{const ms=Date.parse(el.dataset.countdown)-Date.now(),txt=$(".cd-txt",el);
+      if(ms<=0){txt.textContent="Applications are closed";el.classList.add("done");return}
+      const d=Math.floor(ms/864e5),h=Math.floor(ms/36e5)%24,m=Math.floor(ms/6e4)%60,s=Math.floor(ms/1e3)%60,z=n=>String(n).padStart(2,"0");
+      txt.innerHTML=`Applications close in <b>${d}d ${z(h)}h ${z(m)}m ${z(s)}s</b>`});
+    tick();_cdT=setInterval(tick,1000)}
+  _stickyIO&&_stickyIO.disconnect();const sb=$(".sticky-apply",root),ap=$("#apply",root),hero=$(".whero",root);
+  if(sb&&ap){const seen=new Set();_stickyIO=new IntersectionObserver(es=>{es.forEach(e=>e.isIntersecting?seen.add(e.target):seen.delete(e.target));sb.classList.toggle("show",!seen.size)},{threshold:0});_stickyIO.observe(ap);if(hero)_stickyIO.observe(hero)}
+}
+
 function detail(p){
+  if(WIN(p))return winter(p);
   const i=PROBLEMS.indexOf(p),n=PROBLEMS[(i+1)%PROBLEMS.length],open=isOpen(p),has=a=>Array.isArray(a)?a.length:!!a;
   const row=(k,v)=>has(v)?`<div><dt>${k}</dt><dd>${Array.isArray(v)?`<ul>${v.map(t=>`<li>${t}</li>`).join("")}</ul>`:v}</dd></div>`:"";
   const apply=open?`<div class="apply"><p class="state"><i class="st open"></i>Open for applications</p>
@@ -395,7 +537,9 @@ function enhance(root){
   fillLive(root);
   markApplied();
   initJoin(root);
-  $$("form.cform[data-form=apply]",root).forEach(f=>bindForm(f,{onDone:()=>{const s=f.closest("[data-slug]")?.dataset.slug;if(s)store.push("cef-applied",s)}}));
+  $$("form.cform[data-form=apply]",root).forEach(f=>bindForm(f,{onDone:()=>{const s=f.dataset.slug;if(s)store.push("cef-applied",s)}}));
+  $$("form.cform[data-form=submit]",root).forEach(f=>bindForm(f));
+  enhanceWinter(root);
 }
 /* keeps the email address and external-link labels correct everywhere, from one source */
 function fillLive(root=document){
@@ -432,11 +576,11 @@ function ldFor(tok,m){
   return{"@context":"https://schema.org","@graph":g};
 }
 function seo(tok){
-  const p=D_proj(tok),s=SEO[tok]||SEO.home;
-  const title=p?`${p.title} | ${COPY.name}`:s.title,desc=p?p.desc:s.desc;
+  const p=D_proj(tok),sp=D_sub(tok),s=SEO[tok]||SEO.home;
+  const title=sp?`Submit your work: ${sp.short} | ${COPY.name}`:p?(WIN(p)?`Problem ${p.no}: ${p.title} | ${COPY.name}`:`${p.title} | ${COPY.name}`):s.title,desc=sp?`Week-5 submissions for ${sp.short}, for accepted teams.`:p?p.desc:s.desc;
   const url=SITE+(tok==="notfound"?"/":urlOf(tok));
   /* a page with nothing on it yet ("Coming soon") stays out of search results until it has real content */
-  const empty=tok==="notfound"||(tok==="events"&&!EVENTS.length)||(tok==="insights"&&!INSIGHTS.length);
+  const empty=tok==="notfound"||!!sp||(tok==="events"&&!EVENTS.length)||(tok==="insights"&&!INSIGHTS.length);
   const m={title,desc,url,robots:empty?"noindex,follow":"index,follow,max-image-preview:large"};
   m.ld=ldFor(tok,m);return m;
 }
@@ -449,7 +593,7 @@ function applyHead(m){
 }
 function publishData(tok){applyHead(seo(tok));app.dataset.route=tok}
 $("#cef-data").textContent=JSON.stringify({site:COPY.fullName,problems:PROBLEMS.map(problemData)});
-window.CEF=Object.freeze({problems:PROBLEMS.map(problemData),contact:CONFIG.contactEmail,routes:[...Object.values(PATHS),...PROBLEMS.map(p=>urlOf("p-"+p.slug))]});
+window.CEF=Object.freeze({problems:PROBLEMS.map(problemData),contact:CONFIG.contactEmail,routes:[...Object.values(PATHS),...PROBLEMS.map(p=>urlOf("p-"+p.slug)),...PROBLEMS.filter(WIN).map(p=>urlOf("s-"+p.slug))]});
 
 /* ═════════ ROUTER · real addresses such as /research/ or /research/problem-name/ (the pages are also pre-built as static HTML) ═════════ */
 const app=$("#main"),nv=$("#nv"),subEl=$("#subnav"),mp=$("#mp"),mb=$("#mb");
@@ -458,11 +602,12 @@ const ABOUT=["about","leadership","mentors"];
 const ORDER=["home","research","events","insights","community","about","leadership","mentors"];
 const TITLES={research:"Research",events:"Events",insights:NAMES.insights,community:"Community",about:"About",leadership:"Leadership",mentors:"Mentors"};
 const D_proj=t=>PROBLEMS.find(p=>"p-"+p.slug===t);
-const ord=t=>t.startsWith("p-")?1.5:Math.max(0,ORDER.indexOf(t));
-const isRoute=t=>!!P[t]||!!D_proj(t);
-const cur=(t,p)=>p==="about"?ABOUT.includes(t):(t===p||(p==="research"&&t.startsWith("p-")));
+const D_sub=t=>t.startsWith("s-")&&PROBLEMS.find(p=>WIN(p)&&"s-"+p.slug===t);
+const ord=t=>t.startsWith("p-")||t.startsWith("s-")?1.5:Math.max(0,ORDER.indexOf(t));
+const isRoute=t=>!!P[t]||!!D_proj(t)||!!D_sub(t);
+const cur=(t,p)=>p==="about"?ABOUT.includes(t):(t===p||(p==="research"&&(t.startsWith("p-")||t.startsWith("s-"))));
 const navHtml=tok=>NAV.map(n=>`<a href="${urlOf(n[0])}"${tok&&cur(tok,n[0])?' aria-current="page"':""}>${n[1]}</a>`).join("");
-const htmlFor=tok=>{_pi=0;return D_proj(tok)?detail(D_proj(tok)):P[tok]()};
+const htmlFor=tok=>{_pi=0;return D_proj(tok)?detail(D_proj(tok)):D_sub(tok)?submitPage(D_sub(tok)):P[tok]()};
 nv.innerHTML=`<span class="pill"></span>`+navHtml();
 mp.innerHTML=navHtml()+`<a href="/community/">Join</a>`;
 initPills(nv);
@@ -550,7 +695,7 @@ function tsRender(f){const el=$(".ts",f);if(!el||el.dataset.w||!window.turnstile
 async function postForm(rec){
   const r=await fetch(CONFIG.joinApi,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(rec)});
   let j={};try{j=await r.json()}catch(e){}
-  if(!r.ok||!j.ok)throw new Error(j.error||("HTTP "+r.status));
+  if(!r.ok||!j.ok){const e=new Error(j.error||("HTTP "+r.status));e.status=r.status;throw e}
   return j;
 }
 function mailFallback(rec){
@@ -569,11 +714,12 @@ function bindForm(f,{extra={},onDone}={}){
       if(fd.notSame){const same=vals(fd.notSame)[0];$$("input",b).forEach(i=>{const hide=i.value===same;i.closest(".chip").hidden=hide;if(hide)i.checked=false})}});
     fields.filter(fd=>fd.prompt).forEach(fd=>{const b=box(fd.n);if(!b)return;const pick=vals(fd.prompt.field)[0];const lab=$("label",b);const txt=(pick&&fd.prompt.map[pick])||fd.l;lab.innerHTML=`${txt} ${fd.req?"":'<span class="opt">Optional</span>'}`})};
   const setErr=(fd,bad)=>{const b=box(fd.n);if(!b)return;const e=$(".ferr",b);if(e)e.hidden=!bad;$$("input,textarea",b).forEach(i=>{if(fd.t!=="chips"&&fd.t!=="choice")i.setAttribute("aria-invalid",bad?"true":"false")});b.classList.toggle("bad",bad)};
-  const people=b=>$$(".prow",b).map(r=>({name:$('[data-k=name]',r).value.trim(),email:$('[data-k=email]',r).value.trim(),org:$('[data-k=org]',r).value.trim()})).filter(x=>x.name||x.email||x.org);
+  const people=b=>$$(".prow",b).map(r=>({name:$('[data-k=name]',r).value.trim(),email:$('[data-k=email]',r).value.trim(),org:($('[data-k=org]',r)||{value:""}).value.trim()})).filter(x=>x.name||x.email||x.org);
   const check=fd=>{const b=box(fd.n);if(!b||b.hidden)return true;
     if(fd.t==="people"){const ps=people(b);if(fd.req&&!ps.length)return false;return ps.every(x=>x.name&&/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(x.email))}
     if(fd.t==="chips"||fd.t==="choice")return !fd.req||vals(fd.n).length>0;
-    const i=$("input,textarea",b);if(fd.t==="check")return !fd.req||i.checked;
+    const i=$("input,textarea",b);if(fd.t==="check"||fd.t==="agree")return !fd.req||i.checked;
+    if(fd.n==="sign"){const nm=s=>s.toLowerCase().normalize("NFKD").replace(/[^\p{L}\p{N}]+/gu," ").trim();const nf=f.querySelector('[name="name"]');return !!i.value.trim()&&(!nf||nm(i.value)===nm(nf.value))}
     const v=i.value.trim();if(fd.req&&!v)return false;if(!v)return true;
     if(fd.t==="email")return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);if(fd.t==="url")return /^https?:\/\/\S+\.\S+/i.test(v);return true};
   f.addEventListener("click",e=>{
@@ -607,9 +753,9 @@ function bindForm(f,{extra={},onDone}={}){
     const send=$(".fsubmit",f),err=$(".fsend",f);err.hidden=true;
     let first=null;fields.forEach(fd=>{const ok=check(fd);setErr(fd,!ok);if(!ok&&!first)first=box(fd.n)});
     if(first){const d=first.closest("details");if(d)d.open=true;const i=first.classList.contains("pfield")?$$("input",first).find(x=>!x.value)||$("input",first):$("input,textarea",first);i&&i.focus();first.scrollIntoView({block:"center",behavior:reduce?"auto":"smooth"});return}
-    const rec={kind:key,ref:refNow(),...(f.dataset.project?{project:f.dataset.project}:{}),...extra,website:f.website.value,t:Date.now()-t0,page:location.pathname+location.search};
+    const rec={kind:key,ref:refNow(),...(f.dataset.project?{project:f.dataset.project}:{}),...(f.dataset.slug?{slug:f.dataset.slug}:{}),...extra,website:f.website.value,t:Date.now()-t0,page:location.pathname+location.search};
     fields.forEach(fd=>{const b=box(fd.n);if(!b||b.hidden)return;
-      if(fd.t==="people")rec[fd.n]=people(b);else if(fd.t==="chips")rec[fd.n]=vals(fd.n);else if(fd.t==="choice")rec[fd.n]=vals(fd.n)[0]||"";else if(fd.t==="check")rec[fd.n]=$("input",b).checked;else rec[fd.n]=$("input,textarea",b).value.trim()});
+      if(fd.t==="people")rec[fd.n]=people(b);else if(fd.t==="chips")rec[fd.n]=vals(fd.n);else if(fd.t==="choice")rec[fd.n]=vals(fd.n)[0]||"";else if(fd.t==="check"||fd.t==="agree")rec[fd.n]=$("input",b).checked;else rec[fd.n]=$("input,textarea",b).value.trim()});
     const tsEl=$(".ts",f);
     send.disabled=true;$("span",send).textContent="Sending…";
     if(CONFIG.turnstileSiteKey){   /* wait briefly for the invisible spam check to finish if someone was very quick */
@@ -618,10 +764,11 @@ function bindForm(f,{extra={},onDone}={}){
       if(window.turnstile&&tsEl.dataset.w)rec.ts=turnstile.getResponse(tsEl.dataset.w)||"";
     }
     try{
-      await postForm(rec);
+      const res=await postForm(rec);
       ls.set(DK,null);clearTimeout(dt);ls.set("cef-me",{...(ls.get("cef-me")||{}),...Object.fromEntries(["name","email","phone","org"].filter(k=>rec[k]).map(k=>[k,rec[k]]))});
       f.hidden=true;const d=f.nextElementSibling;const first=(rec.name||"").split(/\s+/)[0];$(".jdone-t",d).textContent=first?`Thank you, ${first}.`:"Thank you.";
       if(key==="community")$(".jdone-t",d).textContent=first?`You are in, ${first}.`:"You are in.";
+      if(key==="apply"){$(".jdone-t",d).textContent=first?`Application sent, ${first}.`:"Application sent.";const idb=$(".jdone-id",d);if(idb&&res.id){idb.hidden=false;$("b",idb).textContent=res.id}const tm=$(".jdone-team",d);if(tm)tm.hidden=rec.team!=="team"}
       d.hidden=false;d.focus({preventScroll:true});
       if(!d.closest("dialog"))scrollTo({top:d.getBoundingClientRect().top+scrollY-130,behavior:reduce?"auto":"smooth"});
       if(!reduce)d.animate([{opacity:0,transform:"translateY(10px)"},{opacity:1,transform:"none"}],{duration:480,easing:EASE});
@@ -629,7 +776,7 @@ function bindForm(f,{extra={},onDone}={}){
     }catch(x){
       send.disabled=false;$("span",send).textContent=F.submit;
       if(window.turnstile&&tsEl.dataset.w)turnstile.reset(tsEl.dataset.w);
-      err.innerHTML=`That did not go through. Please try again. If it keeps failing, <a class="ilink" href="${mailFallback(rec)}">send it by email</a> instead.`;err.hidden=false;
+      err.innerHTML=x.status===400&&x.message?esc(x.message):`That did not go through. Please try again. If it keeps failing, <a class="ilink" href="${mailFallback(rec)}">send it by email</a> instead.`;err.hidden=false;
     }
   });
 }

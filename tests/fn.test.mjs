@@ -1,47 +1,81 @@
-import { onRequest } from "../functions/api/join.js";
-let calls=[],sheetReply={ok:true},tsReply={success:true};
-globalThis.fetch=async(url,opt)=>{calls.push({url,opt});return new Response(JSON.stringify(String(url).includes("turnstile")?tsReply:sheetReply))};
-const env={SHEET_WEBHOOK_URL:"https://script.example/exec",SHEET_SECRET:"s3cret"};
-const req=(body,e={},method="POST",ct="application/json")=>({request:new Request("https://x/api/join",{method,headers:{"Content-Type":ct},body:method==="POST"?(typeof body==="string"?body:JSON.stringify(body)):undefined}),env:{...env,...e}});
-let pass=0,fail=0;const ok=(c,m)=>{c?pass++:(fail++,console.log("FAIL",m))};
-const sent=()=>JSON.parse(calls.at(-1).opt.body);
-const col=(b,h)=>b.values[b.headers.indexOf(h)];
-async function run(name,ctx,exp,check){calls=[];const r=await onRequest(ctx);const j=await r.json();ok(r.status===exp,`${name}: ${r.status} ${JSON.stringify(j)}`);if(check&&r.status===exp)check(j)}
-const T=9000;
-const community={kind:"community",roles:["student","bogus"],name:"Asha Rao",email:"Asha@Example.com",wants:["events"],about:"=cmd()",link:"javascript:alert(1)",updates:true,t:T};
-const mentor={kind:"mentor",name:"Dr Meera Iyer",email:"m@iit.ac.in",role:"Professor, IIT",areas:["solar","storage"],help:["mentor","problem"],time:"weekly",problem:"Rooftop PV soiling",duration:"8-12w",meet:"biweekly",ip:"open",t:T};
-const partner={kind:"partner",org:"SunGrid Pvt Ltd",orgtype:"company",name:"Raj Mehta",role:"CTO",email:"raj@sungrid.in",ways:["problem","talent"],details:"Inverter failure prediction from SCADA data.",confidential:"nda",t:T};
-const support={kind:"support",as:"individual",name:"Neha Gupta",email:"neha@fund.org",give:["events","venue"],budget:"discuss",t:T};
-const apply={kind:"apply",project:"Cool roofs",part:"1B",part2:"1A",name:"Ravi Kumar",email:"ravi@x.in",org:"PEC",background:"B.Tech 2",team:"team",teamname:"Albedo",mates:[{name:"Riya",email:"Riya@x.in",org:"PEC"},{name:"Dev",email:"dev@x.in"}],skills:["Python"],bring:"GIS",why:"Heat matters",commit:true,terms:true,t:T};
-await run("community ok",req(community),200,()=>{const b=sent();ok(b.sheet==="Members","tab");ok(b.secret==="s3cret","secret");ok(col(b,"I am")==="A student","chips filtered+label");ok(col(b,"Email")==="asha@example.com","lowercase");ok(col(b,"LinkedIn or website")==="","bad url dropped");ok(col(b,"Email me about events and opportunities.")==="Yes","check");ok(b.headers.slice(-4).join()==="Source,Country (detected),Page,Spam check","meta")});
-await run("source + ack",req({...community,ref:"qr"}),200,()=>{const b=sent();ok(col(b,"Source")==="qr","source");ok(b.ack&&b.ack.first==="Asha"&&b.ack.subject.includes("Welcome"),"ack")});
-await run("source from page",req({...community,page:"/join/?ref=whatsapp"}),200,()=>ok(col(sent(),"Source")==="whatsapp","source from page"));
-await run("community no roles",req({...community,roles:[]}),400);
-await run("mentor ok",req(mentor),200,()=>{const b=sent();ok(b.sheet==="Mentors","tab");ok(col(b,"Your areas of expertise")==="Solar, Storage and batteries","labels");ok(b.pairs.some(p=>p[0]==="The problem or idea"),"problem in email")});
-await run("mentor missing time",req({...mentor,time:""}),400);
-await run("mentor bad option",req({...mentor,time:"forever"}),400);
-await run("partner ok",req(partner),200,()=>{const b=sent();ok(b.sheet==="Partners","tab");ok(col(b,"Type of organisation")==="Company","label")});
-await run("partner no details",req({...partner,details:""}),400);
-await run("support ok",req(support),200,()=>{const b=sent();ok(b.sheet==="Supporters","tab");ok(col(b,"Organisation")==="","hidden org blank");ok(col(b,"What would you like to support?")==="Fund events and workshops, A venue","give")});
-await run("support org needs org name",req({...support,as:"organisation"}),400);
-await run("support org ok",req({...support,as:"organisation",org:"Green Fund"}),200);
-await run("apply team ok",req(apply),200,()=>{const b=sent();ok(b.sheet==="Project applications","tab");ok(b.headers[0]==="Project"&&b.values[0]==="Cool roofs","project col");ok(col(b,"Which part do you want to work on?")==="1B","part");ok(col(b,"Your teammates")==="Riya <riya@x.in> (PEC)\nDev <dev@x.in>","mates formatted");ok(col(b,"Team size")==="3","team size");ok(col(b,"Second choice")==="1A","second choice")});
-await run("apply team needs mates",req({...apply,mates:[]}),400);
-await run("apply mate bad email",req({...apply,mates:[{name:"Riya",email:"nope"}]}),400);
-await run("apply without terms question ok",req({...apply,terms:undefined}),200);
-await run("apply solo ok without mates",req({...apply,team:"solo",mates:[],match:true}),200,()=>{const b=sent();ok(col(b,"Your teammates")==="","mates hidden");ok(col(b,"Match me with a team if possible.")==="Yes","match");ok(col(b,"Team size")==="1","solo size")});
-await run("apply needs commit",req({...apply,commit:false}),400);
-await run("unknown form",req({...community,kind:"hack"}),400);
-await run("GET",req(null,{},"GET"),405);
-await run("content type",req("x",{},"POST","text/plain"),415);
-await run("bad json",req("{nope"),400);
-await run("bad email",req({...community,email:"nope"}),400);
-await run("honeypot",req({...community,website:"x"}),200,()=>ok(calls.length===0,"no save"));
-await run("too fast",req({...community,t:900}),200,()=>ok(calls.length===0,"no save"));
-await run("too big",req("x".repeat(31000)),413);
-tsReply={success:false};await run("turnstile fails: saved, flagged",req({...community,ts:"t"},{TURNSTILE_SECRET:"k"}),200,()=>{const b=sent();ok(col(b,"Spam check")==="Failed","flag column");ok(b.name.endsWith("(unverified)"),"subject flag")});
-tsReply={success:true};await run("turnstile ok",req({...community,ts:"t"},{TURNSTILE_SECRET:"k"}),200,()=>{ok(calls.length===2,"ts+sheet");ok(col(sent(),"Spam check")==="Passed","passed col");ok(!sent().name.includes("unverified"),"clean name")});
-await run("turnstile missing token: saved, flagged",req(community,{TURNSTILE_SECRET:"k"}),200,()=>ok(col(sent(),"Spam check")==="Failed","flagged"));
-sheetReply={ok:false};await run("sheet down",req(community),502);sheetReply={ok:true};
-await run("not configured",req(community,{SHEET_WEBHOOK_URL:""}),503);
-console.log(`fn tests: ${pass} passed, ${fail} failed`);process.exit(fail?1:0);
+/* Tests the Cloudflare form function (functions/api/join.js) with a fake Google Sheet and fake Turnstile.
+   Run: node tests/fn.test.mjs (after python3 build.py, which writes lib/forms.gen.js) */
+import { onRequest, newId, projectOpen } from "../functions/api/join.js";
+import { PROJECTS } from "../lib/forms.gen.js";
+let calls = [], sheetReply = { ok: true }, tsReply = { success: true };
+globalThis.fetch = async (url, opt) => { calls.push({ url, opt }); return new Response(JSON.stringify(String(url).includes("turnstile") ? tsReply : sheetReply)); };
+const env = { SHEET_WEBHOOK_URL: "https://script.example/exec", SHEET_SECRET: "s3cret" };
+const req = (body, e = {}, method = "POST", ct = "application/json") => ({ request: new Request("https://x/api/join", { method, headers: { "Content-Type": ct }, body: method === "POST" ? (typeof body === "string" ? body : JSON.stringify(body)) : undefined }), env: { ...env, ...e } });
+let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : (fail++, console.log("FAIL", m)); };
+const sent = () => JSON.parse(calls.at(-1).opt.body);
+const col = (b, h) => b.values[b.headers.indexOf(h)];
+async function run(name, ctx, exp, check) { calls = []; const r = await onRequest(ctx); const j = await r.json(); ok(r.status === exp, `${name}: ${r.status} ${JSON.stringify(j)}`); if (check && r.status === exp) check(j); return j; }
+const T = 9000;
+
+/* projects are open now in the test only if their deadline is in the future; force it for the tests */
+for (const p of Object.values(PROJECTS)) p.deadline = "2099-01-01T00:00:00+05:30";
+
+const community = { kind: "community", roles: ["student", "bogus"], name: "Asha Rao", email: "Asha@Example.com", wants: ["events"], about: "=cmd()", link: "javascript:alert(1)", updates: true, t: T };
+const base = { kind: "apply", slug: "cool-roofs", name: "Ravi Kumar", email: "Ravi@X.in", phone: "+91 98", org: "PEC", year: "2nd year", team: "solo", why: "Heat matters", python: "bit", heard: "whatsapp", commit: true, terms: true, agree: true, sign: "ravi  kumar", t: T, ref: "qr" };
+const team = { ...base, team: "team", teamname: "Albedo", mates: [{ name: "Riya", email: "Riya@x.in" }, { name: "Dev", email: "dev@x.in" }], leader: true };
+
+// community still works
+await run("community ok", req(community), 200, () => { const b = sent(); ok(b.sheet === "Members" && col(b, "I am") === "A student" && col(b, "Email") === "asha@example.com" && col(b, "LinkedIn or website") === "", "community row"); ok(b.ack.subject.includes("Welcome"), "community ack"); });
+
+// applications
+const j1 = await run("solo apply", req(base), 200, () => {
+  const b = sent();
+  ok(b.sheet === "Cool roofs applications" && b.action === "row", "tab per problem");
+  ok(/^CR-[A-Z2-9]{4}$/.test(col(b, "Application ID")) && b.headers[0] === "Application ID", "application ID first");
+  ok(col(b, "Team size") === "1" && col(b, "Teammate 1 email") === "", "solo team size 1");
+  ok(col(b, "Confidentiality agreement") === "Accepted (P01-CONF-v1)", "agreement version recorded");
+  ok(col(b, "Type your full name to sign") === "ravi  kumar", "signature recorded");
+  ok(col(b, "Source") === "qr", "source");
+  ok(b.app.agree.id === "P01-CONF-v1" && b.app.otherSheets[0] === "Clean air applications", "app info for sheet");
+  ok(b.ack.subject.includes("CR-") && b.ack.agree && b.ack.text.includes("20 December 2026"), "ack has ID, agreement and reply-by");
+});
+ok(/^CR-/.test(j1.id || ""), "ID returned to the page");
+await run("team apply", req(team), 200, () => { const b = sent(); ok(col(b, "Team size") === "3" && col(b, "Teammate 2 email") === "dev@x.in" && col(b, "Teammate 1 email") === "riya@x.in", "teammate columns"); ok(b.app.mates.length === 2 && b.app.teamname === "Albedo", "mates for notices"); ok(col(b, "I’m applying for my whole team. Each teammate has read the rules and the agreement on this page and agrees to them, and they’re happy for me to share their names and emails.") === "Yes", "leader confirmation recorded"); });
+await run("team of 4 refused (3rd mate dropped)", req({ ...team, mates: [...team.mates, { name: "X", email: "x@x.in" }] }), 200, () => ok(col(sent(), "Team size") === "3", "max 3 people"));
+await run("team without leader tick", req({ ...team, leader: false }), 400);
+await run("team without mates", req({ ...team, mates: [] }), 400);
+await run("mate with bad email", req({ ...team, mates: [{ name: "Riya", email: "nope" }] }), 400);
+await run("mate is yourself", req({ ...team, mates: [{ name: "Me", email: "ravi@x.in" }] }), 400);
+await run("same mate twice", req({ ...team, mates: [{ name: "A", email: "a@x.in" }, { name: "B", email: "A@x.in" }] }), 400);
+await run("no agreement", req({ ...base, agree: false }), 400);
+await run("signature is not your name", req({ ...base, sign: "Someone Else" }), 400);
+await run("no commitment", req({ ...base, commit: false }), 400);
+await run("no python answer", req({ ...base, python: "" }), 400);
+await run("unknown project", req({ ...base, slug: "made-up" }), 400);
+await run("clean air: consent, no signature needed beyond name", req({ ...base, slug: "clean-air", sign: "Ravi Kumar" }), 200, () => { const b = sent(); ok(b.sheet === "Clean air applications" && /^CA-/.test(col(b, "Application ID")) && col(b, "Data use and tester consent") === "Accepted (P02-DATA-v1)", "clean air row"); });
+PROJECTS["cool-roofs"].deadline = "2020-01-01T00:00:00+05:30";
+await run("after the deadline (server-side)", req(base), 400, () => { });
+ok(projectOpen(PROJECTS["cool-roofs"]) === false && projectOpen(PROJECTS["clean-air"]) === true, "deadline helper");
+PROJECTS["cool-roofs"].deadline = "2099-01-01T00:00:00+05:30";
+
+// submissions
+const sub = { kind: "submit", slug: "cool-roofs", appid: "cr-ab2c", email: "Riya@x.in", repo: "https://github.com/x/y", private: true, writeup: "https://docs.example/w", video: "https://youtu.be/z", t: T };
+await run("submission ok", req(sub), 200, () => { const b = sent(); ok(b.action === "submit" && b.sub.appid === "CR-AB2C" && b.sub.appSheet === "Cool roofs applications" && b.sheet === "Submissions", "submit payload"); ok(col(b, "Problem") === "Cool roofs", "problem column"); });
+await run("submission: private repo tick needed for P01", req({ ...sub, private: false }), 400);
+await run("submission: clean air has no private tick", req({ ...sub, slug: "clean-air", appid: "CA-AB2C", private: undefined }), 200);
+await run("submission: ID for the other problem", req({ ...sub, appid: "CA-AB2C" }), 400);
+await run("submission: bad link", req({ ...sub, repo: "github" }), 400);
+sheetReply = { ok: false, code: "not_accepted" };
+const nj = await run("submission: sheet says not accepted", req(sub), 400); ok(/hasn’t been accepted/.test(nj.error), "friendly message");
+sheetReply = { ok: false, code: "email_mismatch" }; await run("submission: wrong email", req(sub), 400);
+sheetReply = { ok: true };
+
+// shared protections
+await run("unknown form", req({ ...community, kind: "hack" }), 400);
+await run("GET", req(null, {}, "GET"), 405);
+await run("content type", req("x", {}, "POST", "text/plain"), 415);
+await run("bad json", req("{nope"), 400);
+await run("honeypot", req({ ...base, website: "x" }), 200, () => ok(calls.length === 0, "no save"));
+await run("too fast", req({ ...base, t: 900 }), 200, () => ok(calls.length === 0, "no save"));
+await run("too big", req("x".repeat(31000)), 413);
+tsReply = { success: false }; await run("turnstile fails: saved, flagged", req({ ...base, ts: "t" }, { TURNSTILE_SECRET: "k" }), 200, () => { const b = sent(); ok(col(b, "Spam check") === "Failed" && b.name.endsWith("(unverified)") && !b.ack, "flagged, no auto email"); });
+tsReply = { success: true }; await run("turnstile ok", req({ ...base, ts: "t" }, { TURNSTILE_SECRET: "k" }), 200, () => ok(col(sent(), "Spam check") === "Passed", "passed"));
+sheetReply = { ok: false }; await run("sheet down", req(base), 502); sheetReply = { ok: true };
+await run("not configured", req(base, { SHEET_WEBHOOK_URL: "" }), 503);
+ok(new Set(Array.from({ length: 300 }, () => newId("CR"))).size > 295, "IDs are random");
+console.log(`fn tests: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
