@@ -298,17 +298,32 @@ ${mini?"":`<g class="readout"><rect x="372" y="250" width="200" height="132" rx=
 function airArt(mini){
   const segs=[["#4CAF50",0],["#9CCC65",1],["#FFEB3B",2],["#FF9800",3],["#E53935",4],["#7B1F1F",5]];
   const arc=(i)=>{const a0=Math.PI*(1-i/6),a1=Math.PI*(1-(i+1)/6),r=86,cx=150,cy=250;return `M${cx+r*Math.cos(a0)} ${cy-r*Math.sin(a0)}A${r} ${r} 0 0 1 ${cx+r*Math.cos(a1)} ${cy-r*Math.sin(a1)}`};
-  return `<svg class="art art-air${mini?" mini":""}" viewBox="0 0 600 420" role="img" aria-label="Illustration: a smoggy skyline, an air quality gauge swinging to Very Poor, and a phone receiving a chat message with one clear action.">
-<defs><linearGradient id="sk${mini?1:0}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a89f8e"/><stop offset="1" stop-color="#d8d1c2"/></linearGradient></defs>
-<rect width="600" height="420" fill="url(#sk${mini?1:0})"/>
-<circle cx="470" cy="90" r="34" fill="#f3e2b8" fill-opacity=".55"/>
-<path d="M0 330V250h30v-40h26v40h18v-70h34v70h20v-30h28v30h22v-90h30v90h16v-50h30v50h26v-20h40v20h18v-110h36v110h22v-60h30v60h28v-30h34v30h30v-80h34v80h10v80Z" fill="#8a8274"/>
-<path d="M0 360V300h40v-30h30v30h50v-50h40v50h60v-20h50v20h70v-40h40v40h60v-30h50v30h70v60Z" fill="#6f685c"/>
-<g class="smog"><rect x="-200" y="150" width="1000" height="60" rx="30" fill="#efe7d6" fill-opacity=".35"/><rect x="-300" y="230" width="1100" height="80" rx="40" fill="#e7ddc8" fill-opacity=".4"/></g>
-<rect x="0" y="360" width="600" height="60" fill="#5c564c"/>
-<g class="gauge"><path d="M60 250a90 90 0 0 1 180 0" fill="#fff" fill-opacity=".75"/>${segs.map(s=>`<path d="${arc(s[1])}" stroke="${s[0]}" stroke-width="16" fill="none"/>`).join("")}
+  const S=mini?1:0;
+  /* tiny PM2.5 specks drifting through the haze */
+  let seed=7;const rnd=()=>(seed=(seed*9301+49297)%233280)/233280;
+  const specks=Array.from({length:mini?26:46},(_,k)=>`<circle cx="${(rnd()*600).toFixed(0)}" cy="${(40+rnd()*300).toFixed(0)}" r="${(1+rnd()*2.4).toFixed(1)}" style="--d:${(6+rnd()*8).toFixed(1)}s;--o:${(-rnd()*8).toFixed(1)}s;--x:${(20+rnd()*60).toFixed(0)}px"/>`).join("");
+  const win=(x,y,w,h,c)=>{let s="";for(let yy=y+8;yy<y+h-6;yy+=14)for(let xx=x+6;xx<x+w-6;xx+=12)if(rnd()>.45)s+=`<rect x="${xx}" y="${yy}" width="5" height="7" fill="${c}"/>`;return s};
+  const far=[[0,250,34,80],[38,220,26,110],[70,236,40,94],[116,200,30,130],[150,240,46,90],[200,214,28,116],[232,232,40,98],[276,190,34,140],[314,226,44,104],[362,206,30,124],[396,238,38,92],[438,196,26,134],[468,228,46,102],[518,210,32,120],[554,240,46,90]];
+  const near=[[0,288,60,72],[66,262,44,98],[116,296,70,64],[192,270,40,90],[238,300,64,60],[308,276,52,84],[366,292,60,68],[432,268,44,92],[482,296,62,64],[548,278,52,82]];
+  return `<svg class="art art-air${mini?" mini":""}" viewBox="0 0 600 420" role="img" aria-label="Illustration: a city under smog at dusk, an air quality gauge swinging to Very Poor, and a phone receiving a chat message with one clear action.">
+<defs><linearGradient id="sk${S}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6d6a73"/><stop offset=".45" stop-color="#b48e74"/><stop offset=".8" stop-color="#d9a77a"/><stop offset="1" stop-color="#c79a74"/></linearGradient>
+<radialGradient id="sun${S}" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffd9a0" stop-opacity=".95"/><stop offset=".35" stop-color="#f5b06d" stop-opacity=".55"/><stop offset="1" stop-color="#f5b06d" stop-opacity="0"/></radialGradient>
+<linearGradient id="hz${S}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cdb59b" stop-opacity="0"/><stop offset=".6" stop-color="#cdb59b" stop-opacity=".55"/><stop offset="1" stop-color="#b9a088" stop-opacity=".85"/></linearGradient>
+<linearGradient id="gr${S}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b332e"/><stop offset="1" stop-color="#231e1b"/></linearGradient></defs>
+<rect width="600" height="420" fill="url(#sk${S})"/>
+<circle cx="440" cy="150" r="120" fill="url(#sun${S})"/><circle cx="440" cy="150" r="26" fill="#ffe2b0" fill-opacity=".75"/>
+<g fill="#8c7a6e" fill-opacity=".75">${far.map(b=>`<rect x="${b[0]}" y="${b[1]}" width="${b[2]}" height="${b[3]}"/>`).join("")}</g>
+<rect y="180" width="600" height="160" fill="url(#hz${S})"/>
+<g class="smog"><ellipse cx="160" cy="236" rx="260" ry="26" fill="#e9d6bd" fill-opacity=".35"/><ellipse cx="470" cy="270" rx="280" ry="30" fill="#e2cdb2" fill-opacity=".32"/></g>
+<g fill="#4a403a">${near.map(b=>`<rect x="${b[0]}" y="${b[1]}" width="${b[2]}" height="${b[3]}"/>`).join("")}</g>
+<g>${near.map(b=>win(b[0],b[1],b[2],b[3],"#f6c784")).join("")}</g>
+<rect y="356" width="600" height="64" fill="url(#gr${S})"/><path d="M0 382H600" stroke="#e8d3a8" stroke-opacity=".25" stroke-width="2" stroke-dasharray="18 14"/>
+<g class="specks" fill="#fff" fill-opacity=".55">${specks}</g>
+<rect width="600" height="420" fill="#c9a37f" fill-opacity=".12"/>
+<g class="gauge"><path d="M52 250a98 98 0 0 1 196 0Z" fill="#fffaf2" fill-opacity=".9"/>${segs.map(s=>`<path d="${arc(s[1])}" stroke="${s[0]}" stroke-width="16" fill="none"/>`).join("")}
 <g class="needle"><path d="M150 250L150 178" stroke="#1d1d1d" stroke-width="5" stroke-linecap="round"/><circle cx="150" cy="250" r="9" fill="#1d1d1d"/></g>
-<text x="150" y="292" text-anchor="middle" class="aqi">AQI 342</text><text x="150" y="314" text-anchor="middle" class="aqil">Very poor</text></g>
+<rect x="88" y="266" width="124" height="58" rx="12" fill="#fffaf2" fill-opacity=".92"/>
+<text x="150" y="294" text-anchor="middle" class="aqi">AQI 342</text><text x="150" y="314" text-anchor="middle" class="aqil">Very poor</text></g>
 ${mini?"":`<g class="phone"><rect x="352" y="64" width="208" height="330" rx="26" fill="#111"/><rect x="362" y="76" width="188" height="306" rx="18" fill="#ECE5DD"/>
 <rect x="362" y="76" width="188" height="40" rx="18" fill="#13623C"/><rect x="362" y="100" width="188" height="16" fill="#13623C"/><circle cx="384" cy="96" r="10" fill="#fff" fill-opacity=".9"/><text x="400" y="101" class="ph-h">Clean Air bot</text>
 <g class="b b1"><rect x="434" y="130" width="104" height="30" rx="10" fill="#DCF8C6"/><text x="444" y="150" class="ph">Air today? 🙂</text></g>
