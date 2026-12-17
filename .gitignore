@@ -4,3 +4,5 @@ tests/post.log
 tests/fail.flag
 
 .DS_Store
+dist-nokey/
+dist-test/
