@@ -50,7 +50,17 @@ function doPost(e) {
     return out(handleRow(d));
   } catch (err) { return out({ ok: false, error: String(err) }); }
 }
-function doGet() { return out({ ok: true, service: "Clean Energy Forum forms", version: 4 }); }
+function doGet() {
+  var q = -1; try { q = MailApp.getRemainingDailyQuota(); } catch (err) { q = "no permission: " + String(err).slice(0, 80); }
+  return out({ ok: true, service: "Clean Energy Forum forms", version: 5, emailsLeftToday: q, lastEmailError: prop("LAST_MAIL_ERROR") || "" });
+}
+/* Run this once from the editor (select it, press Run). Google asks for permission if email isn't allowed yet,
+   then you get a test email. It's also in the CEF menu. */
+function testEmail() {
+  var me = Session.getEffectiveUser().getEmail(), left = MailApp.getRemainingDailyQuota();
+  MailApp.sendEmail(me, "Clean Energy Forum: test email", "Email works. Emails left today: " + left);
+  try { SpreadsheetApp.getUi().alert("Sent a test email to " + me + ". Emails left today: " + left); } catch (err) { Logger.log("Sent to " + me + ", left " + left); }
+}
 
 function getTab(ss, name) {
   var sh = ss.getSheetByName(name), isNew = !sh;
@@ -297,12 +307,12 @@ function alertTeam(ss, d, notes) {
   var pairs = (d.pairs || []).concat(notes.length ? [["Notes", notes.join("; ")]] : []);
   try {
     MailApp.sendEmail({
-      to: to, replyTo: d.email, subject: "[CEF " + tab + "] " + d.title.replace(/^[^:]*: /, "") + ": " + d.name,
+      to: to, replyTo: d.email || undefined, subject: "[CEF " + tab + "] " + d.title.replace(/^[^:]*: /, "") + ": " + d.name,
       htmlBody: '<div style="font-family:Arial,sans-serif;font-size:14px;color:#222;max-width:640px">' +
         '<p style="font-size:16px;margin:0 0 12px"><b>' + esc(d.title) + ": " + esc(d.name) + "</b></p>" + table(pairs) +
         '<p style="color:#666;margin-top:16px">Reply to this email to answer ' + esc(d.name) + ' directly. <a href="' + esc(ss.getUrl()) + '">Open the sheet</a></p></div>'
     });
-  } catch (err) { }
+  } catch (err) { mailFailed(to, "[CEF " + tab + "]", err); }
 }
 function table(pairs) {
   return '<table cellpadding="6" style="border-collapse:collapse;width:100%">' + (pairs || []).map(function (x) {
@@ -318,8 +328,20 @@ function wrap(inner, site) {
     '<p style="margin-top:22px">Clean Energy Forum<br><a href="' + esc(site) + '" style="color:' + GREEN + '">' + esc(String(site).replace(/^https?:\/\//, "")) + "</a></p></div>";
 }
 function sendMail(to, subject, inner, site) {
-  try { MailApp.sendEmail({ to: to, name: "Clean Energy Forum", replyTo: prop("REPLY_TO") || "", subject: subject, htmlBody: wrap(inner, site) }); return true; }
-  catch (err) { return false; }
+  var o = { to: to, name: "Clean Energy Forum", subject: subject, htmlBody: wrap(inner, site) };
+  if (prop("REPLY_TO")) o.replyTo = prop("REPLY_TO");
+  try { MailApp.sendEmail(o); return true; }
+  catch (err) { mailFailed(to, subject, err); return false; }
+}
+/* a failed email never breaks the form, but it is written down where you can see it */
+function mailFailed(to, subject, err) {
+  var msg = new Date().toISOString() + " to " + to + " (" + subject + "): " + String(err).slice(0, 300);
+  try { PropertiesService.getScriptProperties().setProperty("LAST_MAIL_ERROR", msg); } catch (e) { }
+  try {
+    var ss = SpreadsheetApp.getActiveSpreadsheet(), sh = ss.getSheetByName("Email problems") || ss.insertSheet("Email problems");
+    if (sh.getLastRow() < 1) sh.appendRow(["When", "To", "Subject", "What went wrong"]);
+    sh.appendRow([new Date(), to, subject, String(err).slice(0, 500)]);
+  } catch (e) { }
 }
 function agreementBlock(a) {
   return a ? '<div style="margin:18px 0;padding:14px 16px;border-left:4px solid ' + GREEN + ';background:#F1F0EC"><b>' + esc(a.title) + " (" + esc(a.id) + ")</b><br>" + esc(a.text) + "</div>" : "";
@@ -391,6 +413,7 @@ function onOpen() {
     .addItem("Resend the welcome email to the selected rows", "resendSelected")
     .addSeparator()
     .addItem("Edit email wording and dates", "openTemplates")
+    .addItem("Send me a test email", "testEmail")
     .addItem("Tidy formatting", "tidyAll")
     .addToUi();
 }
