@@ -17,9 +17,9 @@ _js=f"""const vm=require('vm'),fs=require('fs');const c={{}};vm.createContext(c)
 vm.runInContext(fs.readFileSync({json.dumps(content_path)},'utf8')+';this.__F=FORMS;this.__C=CONFIG;this.__P=PROBLEMS;this.__R=(typeof ROUND!=="undefined")?ROUND:{{}}',c);
 const strip=fs=>fs.flatMap(f=>f.t==='more'?strip(f.f):f.t==='head'?[]:[f]).map(f=>({{n:f.n,t:f.t,l:f.l,req:!!f.req,max:f.max||0,o:f.o||null,from:f.from||null,when:f.when||null}}));
 const out={{}};for(const k in c.__F)out[k]={{sheet:c.__F[k].sheet,title:c.__F[k].title,done:c.__F[k].done||'',next:c.__F[k].next||[],fields:strip(c.__F[k].fields)}};
-const P={{}};for(const p of c.__P)if(p.code&&p.short)P[p.slug]={{slug:p.slug,code:p.code,short:p.short,title:p.title,status:p.status,deadline:p.deadline||null,agree:p.agree||null,privateRepo:!!p.privateRepo,parts:p.parts||null}};
-const fd=s=>s?new Date(s+'T12:00:00Z').toLocaleDateString('en-GB',{{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}}):'';
-process.stdout.write(JSON.stringify({{forms:out,site:{{url:c.__C.siteUrl,whatsapp:c.__C.whatsappUrl||'',email:c.__C.contactEmail}},projects:P,round:{{replyByText:fd(c.__R.replyBy)||'the date on the page',kickoffText:fd(c.__R.kickoff),starter:c.__R.starter||''}}}}));"""
+const P={{}};for(const p of c.__P)if(p.code&&p.short)P[p.slug]={{slug:p.slug,code:p.code,short:p.short,title:p.title,status:p.status,deadline:p.deadline||null,agree:p.agree||null,privateRepo:!!p.privateRepo,parts:p.parts||null,mentor:p.mentor?p.mentor.name:''}};
+const fd=s=>s?new Date(s.slice(0,10)+'T12:00:00Z').toLocaleDateString('en-GB',{{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}}):'';
+process.stdout.write(JSON.stringify({{forms:out,site:{{url:c.__C.siteUrl,whatsapp:c.__C.whatsappUrl||'',email:c.__C.contactEmail}},projects:P,round:{{replyByText:fd(c.__R.replyBy)||'the date on the page',kickoffText:fd(c.__R.kickoff),checkinText:fd(c.__R.checkinDue),finalText:fd(c.__R.finalDue),reviewText:fd(c.__R.review),finalDue:c.__R.finalDue,checkinDue:c.__R.checkinDue,starter:c.__R.starter||''}}}}));"""
 _r=subprocess.run(["node","-e",_js],capture_output=True,text=True,check=True)
 os.makedirs("lib",exist_ok=True)
 _g=json.loads(_r.stdout)
@@ -70,7 +70,7 @@ with sync_playwright() as pw:
     errs=[];pg.on("pageerror",lambda e:print("PAGEERR",e.stack if hasattr(e,"stack") else e));pg.on("console",lambda m:print("CONSOLE",m.text) if m.type=="error" else None)
     pg.goto(f"http://127.0.0.1:{port}/");pg.wait_for_function("() => !!window.CEF");
     routes=pg.evaluate("window.CEF.routes")
-    toks=["home","join","research","events","insights","community","about","leadership","mentors"]+["p-"+r.strip("/").split("/")[1] for r in routes if r.count("/")==3]+["s-"+r.strip("/").split("/")[1] for r in routes if r.count("/")==4 and r.endswith("/submit/")]
+    toks=["home","join","research","events","insights","community","about","leadership","mentors","team"]+["p-"+r.strip("/").split("/")[1] for r in routes if r.count("/")==3]
     for tok in toks+["notfound"]:
         pg.goto(f"http://127.0.0.1:{port}/");pg.wait_for_function("() => !!window.__cefPage")
         pages[tok]=pg.evaluate("t=>window.__cefPage(t)",tok)
@@ -152,7 +152,7 @@ wr(OUT+"/.nojekyll","")
 wr(OUT+"/_routes.json",json.dumps({"version":1,"include":["/api/*"],"exclude":[]}))
 # short links for posters, QR codes and messages: cleanenergyforum.in/mentor and so on
 wr(OUT+"/_redirects","\n".join([
-  "/mentor /join/?path=mentor 302","/mentors/join /join/?path=mentor 302",
+  "/mentor /join/?path=mentor 302","/research/*/submit/ /team/ 301","/research/*/submit /team/ 301","/mentors/join /join/?path=mentor 302",
   "/partner /join/?path=partner 302","/partners /join/?path=partner 302",
   "/support /join/?path=support 302","/fund /join/?path=support 302",
   "/qr /join/?ref=qr 302","/whatsapp /join/?ref=whatsapp 302",

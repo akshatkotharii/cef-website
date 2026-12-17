@@ -1,4 +1,6 @@
 /mentor /join/?path=mentor 302
+/research/*/submit/ /team/ 301
+/research/*/submit /team/ 301
 /mentors/join /join/?path=mentor 302
 /partner /join/?path=partner 302
 /partners /join/?path=partner 302

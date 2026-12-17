@@ -1,6 +1,8 @@
 /* Clean Energy Forum: form backend (Cloudflare Pages Function at /api/join).
    Handles every form on the site: community, mentor, partner and supporter sign-ups, project applications
-   and week-5 project submissions. It checks each answer against the same form definitions the page uses
+   and everything on a team's private team page (load the page, change teammates, week 2 check-in, final submission,
+   and "email me my link"). A team page is opened with the application ID plus a long random key that only the team
+   gets, by email. It checks each answer against the same form definitions the page uses
    (lib/forms.gen.js, made by build.py from src/js/content.js), enforces project deadlines on the server,
    stops spam, and saves the answers as a row in the right tab of the team's Google Sheet via Apps Script.
 
@@ -13,6 +15,8 @@ import FORMS, { SITE, PROJECTS, ROUND } from "../../lib/forms.gen.js";
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
 const URL_RE = /^https?:\/\/\S+\.\S+$/i;
 const ID_RE = /^[A-Z]{2}-[A-Z0-9]{4}$/;
+const KEY_RE = /^[a-z0-9]{20}$/;
+const TEAM_KINDS = ["team", "teamedit", "checkin", "submit"];   /* need the team key */
 const json = (body, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 const clean = (v, max) => String(v ?? "").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").trim().slice(0, max);
@@ -36,6 +40,14 @@ export function newId(code) {
   crypto.getRandomValues(b);
   return `${code}-${[...b].map(x => A[x % A.length]).join("")}`;
 }
+
+/* The secret half of a team page link: 20 random characters (about 100 bits), so it cannot be guessed. */
+export function newKey() {
+  const A = "abcdefghijkmnpqrstuvwxyz23456789", b = new Uint8Array(20);
+  crypto.getRandomValues(b);
+  return [...b].map(x => A[x % A.length]).join("");
+}
+export const projectOf = id => Object.values(PROJECTS).find(p => p.code === String(id).slice(0, 2)) || null;
 
 /* Is a project taking applications right now? Checked on the server, so an old open tab cannot sneak past the deadline. */
 export function projectOpen(p, now = Date.now()) {
@@ -101,17 +113,22 @@ export function validate(kind, d, proj = null) {
     if (v && v !== "No") pairs.push([f.l, v]);
   }
   const name = clean(d.name, 100), email = clean(d.email, 160).toLowerCase();
-  if (kind !== "submit" && name.length < 2) return { error: "Please enter your name." };
-  if (!EMAIL.test(email)) return { error: "Please enter a valid email address." };
+  const asks = n => form.fields.some(f => f.n === n);
+  if (asks("name") && name.length < 2) return { error: "Please enter your name." };
+  if (asks("email") && !EMAIL.test(email)) return { error: "Please enter a valid email address." };
   /* the typed signature must be the applicant's own name */
   if (kind === "apply" && proj && proj.agree && norm(d.sign) !== norm(name)) return { error: "To sign, type your full name exactly as above." };
   return { headers, values, pairs, name, email, mates };
 }
 
 const MESSAGES = {
-  not_found: "We couldn’t find that application ID for this problem. Check the ID in your acceptance email.",
-  email_mismatch: "That email isn’t on this application. Use the email you or your team leader applied with.",
-  not_accepted: "This application hasn’t been accepted yet, so it can’t take a submission. If that looks wrong, write to " + SITE.email + ".",
+  no_match: "That application ID and email don’t match. Use the ID from your welcome email and the email you or your team applied with.",
+  locked: "Too many tries. Please wait 10 minutes, or ask for your link by email below.",
+  bad_key: "This team page link doesn’t work. Use the link in your welcome email, or ask for it again below.",
+  withdrawn: "This application has been withdrawn. If that looks wrong, write to " + SITE.email + ".",
+  taken: "One of those emails is already on another team. Each person can be on one team only.",
+  too_many: "We just sent a link. Please check your inbox and spam folder, or try again in 10 minutes.",
+  closed: "This can’t be changed any more: the final deadline has passed. Write to " + SITE.email + " if you need help.",
 };
 
 async function handlePost({ request, env }) {
@@ -121,14 +138,40 @@ async function handlePost({ request, env }) {
   let d; try { d = JSON.parse(raw); } catch { return json({ ok: false, error: "Bad request" }, 400); }
   if (!d || typeof d !== "object") return json({ ok: false, error: "Bad request" }, 400);
   const kind = String(d.kind || "");
-  if (!FORMS[kind]) return json({ ok: false, error: "Unknown form." }, 400);
+  if (!FORMS[kind] && kind !== "team") return json({ ok: false, error: "Unknown form." }, 400);
 
-  /* project forms must name a real project, and applications only while it is open */
-  let proj = null;
-  if (kind === "apply" || kind === "submit") {
+  /* team page requests: the ID says which problem, the key proves it's the team */
+  let proj = null, id = "", key = "";
+  if (TEAM_KINDS.includes(kind)) {
+    id = clean(d.id, 12).toUpperCase().replace(/\s+/g, ""); key = clean(d.key, 40).toLowerCase();
+    proj = projectOf(id);
+    /* sign in with the key from the emailed link, or (opening the page only) with ID + a team member's email */
+    const login = kind === "team" && !key ? clean(d.login, 160).toLowerCase() : "";
+    if (!ID_RE.test(id) || !proj) return json({ ok: false, error: login ? MESSAGES.no_match : MESSAGES.bad_key }, 400);
+    if (login ? !EMAIL.test(login) : !KEY_RE.test(key)) return json({ ok: false, error: login ? MESSAGES.no_match : MESSAGES.bad_key }, 400);
+    d.__login = login;
+  } else if (kind === "apply") {
     proj = PROJECTS[clean(d.slug, 60)];
     if (!proj) return json({ ok: false, error: "Unknown project." }, 400);
-    if (kind === "apply" && !projectOpen(proj)) return json({ ok: false, error: "Applications for this problem are closed." }, 400);
+    if (!projectOpen(proj)) return json({ ok: false, error: "Applications for this problem are closed." }, 400);
+  } else if (!FORMS[kind]) return json({ ok: false, error: "Unknown form." }, 400);
+  if (!env.SHEET_WEBHOOK_URL || !env.SHEET_SECRET) return json({ ok: false, error: "Form is not set up yet." }, 503);
+  const appSheet = proj ? `${proj.short} applications` : "";
+  const send = async payload => {
+    try {
+      const r = await fetch(env.SHEET_WEBHOOK_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ secret: env.SHEET_SECRET, ...payload }), redirect: "follow" });
+      let j = {}; try { j = JSON.parse(await r.text()); } catch {}
+      if (j && j.ok === false && MESSAGES[j.code]) return [json({ ok: false, error: MESSAGES[j.code] }, 400), j];
+      if (!r.ok || !j.ok) return [json({ ok: false, error: "Could not save. Please try again." }, 502), j];
+      return [null, j];
+    } catch { return [json({ ok: false, error: "Could not save. Please try again." }, 502), {}]; }
+  };
+
+  /* opening the team page: no form, just read the team's row */
+  if (kind === "team") {
+    const [err, j] = await send({ action: "team_load", id, key, login: d.__login, sheet: appSheet });
+    if (err) return err;
+    return json({ ok: true, team: { ...j.team, slug: proj.slug, short: proj.short, title: proj.title, privateRepo: !!proj.privateRepo } });
   }
 
   /* bots fill the hidden field, or send faster than a person can type: pretend success, save nothing */
@@ -137,58 +180,79 @@ async function handlePost({ request, env }) {
 
   const v = validate(kind, d, proj);
   if (v.error) return json({ ok: false, error: v.error }, 400);
-  let appid = "";
-  if (kind === "submit") { appid = clean(d.appid, 12).toUpperCase(); if (!ID_RE.test(appid) || !appid.startsWith(proj.code + "-")) return json({ ok: false, error: MESSAGES.not_found }, 400); }
 
   /* A failed or missing spam check never throws a real person away: the entry is saved and marked "Failed",
-     and its alert email says "unverified", so the team can glance at it before replying. */
+     and its alert email says "unverified", so the team can glance at it. Team page actions are already
+     proven by the key, so they skip it. */
   let check = "Not set up";
-  if (env.TURNSTILE_SECRET) {
+  if (env.TURNSTILE_SECRET && !TEAM_KINDS.includes(kind)) {
     check = (await turnstileOk(clean(d.ts, 4000), env.TURNSTILE_SECRET, request.headers.get("CF-Connecting-IP"))) ? "Passed" : "Failed";
   }
-  if (!env.SHEET_WEBHOOK_URL || !env.SHEET_SECRET) return json({ ok: false, error: "Form is not set up yet." }, 503);
+  const flagged = check === "Failed";
+  const teamUrl = (i, k) => `${SITE.url}/team/#${i}.${k}`;
+
+  if (kind === "teamlink") {
+    if (flagged) return json({ ok: true });            /* never email anyone for an unverified request */
+    const [err] = await send({ action: "link", email: v.email, sheets: Object.values(PROJECTS).map(p => `${p.short} applications`), site: SITE.url, contact: SITE.email });
+    return err && err.status === 502 ? err : json({ ok: true });   /* same answer whether or not the email exists */
+  }
+  if (kind === "teamedit") {
+    if (Date.now() > Date.parse(ROUND.finalDue)) return json({ ok: false, error: MESSAGES.closed }, 400);
+    const [err] = await send({ action: "team_update", id, key, sheet: appSheet, teamname: clean(d.teamname, 60), mates: v.mates,
+      otherSheets: Object.values(PROJECTS).map(p => `${p.short} applications`), info: welcomeInfo(proj, id, key, teamUrl) });
+    return err || json({ ok: true });
+  }
+  if (kind === "checkin" || kind === "submit") {
+    const due = kind === "checkin" ? ROUND.checkinDue : ROUND.finalDue;
+    const late = Date.now() > Date.parse(due) ? "Late" : "On time";
+    const [err] = await send({ action: kind, id, key, sheet: FORMS[kind].sheet, appSheet, problem: proj.short,
+      headers: ["Problem", "Application ID", ...v.headers, "Timing"], values: [proj.short, id, ...v.values, late],
+      pairs: [["Problem", proj.short], ["Application ID", id], ...v.pairs, ["Timing", late]],
+      title: kind === "checkin" ? `${proj.short}: week 2 check-in (${id})` : `${proj.short}: final submission (${id})`, link: teamUrl(id, key) });
+    return err || json({ ok: true });
+  }
 
   const source = clean(d.ref, 40) || (/[?&]ref=([\w-]{1,40})/.exec(String(d.page || "")) || [])[1] || "";
   const country = (request.cf && request.cf.country) || "";
-  const flagged = check === "Failed";
-  const id = kind === "apply" ? newId(proj.code) : "";
-  const tab = kind === "apply" ? `${proj.short} applications` : FORMS[kind].sheet;
-  const pre = kind === "apply" ? [["Application ID", id]] : kind === "submit" ? [["Problem", proj.short], ["Application ID", appid]] : [];
+  if (kind === "apply") { id = newId(proj.code); key = newKey(); }
+  const tab = kind === "apply" ? appSheet : FORMS[kind].sheet;
+  const pre = kind === "apply" ? [["Application ID", id]] : [];
   const payload = {
-    secret: env.SHEET_SECRET,
-    action: kind === "submit" ? "submit" : "row",
+    action: "row",
     sheet: tab,
-    title: kind === "apply" ? `${proj.short}: new application` : kind === "submit" ? `${proj.short}: new submission` : FORMS[kind].title,
+    title: kind === "apply" ? `${proj.short}: new application (${id})` : FORMS[kind].title,
     headers: [...pre.map(x => x[0]), ...v.headers, "Source", "Country (detected)", "Page", "Spam check"],
     values: [...pre.map(x => x[1]), ...v.values, source, country, clean(d.page, 200), check],
-    pairs: [...pre, ...v.pairs, ...(flagged ? [["Spam check", "Failed: check this looks genuine before replying"]] : [])],
+    pairs: [...pre, ...v.pairs, ...(flagged ? [["Spam check", "Failed: check this looks genuine"]] : [])],
     name: flagged ? v.name + " (unverified)" : v.name, email: v.email,
   };
   if (kind === "apply") {
+    /* everyone who applies is in: Apps Script marks the row Accepted and emails every member their welcome */
     payload.app = {
-      id, problem: proj.short, project: proj.title, teamname: clean(d.teamname, 60), mates: v.mates,
+      id, key, problem: proj.short, project: proj.title, teamname: clean(d.teamname, 60), mates: v.mates,
       emailCols: ["Email", "Teammate 1 email", "Teammate 2 email"], otherSheets: Object.values(PROJECTS).filter(p => p !== proj).map(p => `${p.short} applications`),
-      agree: proj.agree ? { id: proj.agree.id, title: proj.agree.title, text: proj.agree.text } : null,
-      page: SITE.url + "/research/" + proj.slug + "/",
+      page: SITE.url + "/research/" + proj.slug + "/", welcome: !flagged, info: welcomeInfo(proj, id, key, teamUrl),
     };
-  }
-  if (kind === "submit") payload.sub = { appid, appSheet: `${proj.short} applications`, email: v.email };
-  if (!flagged) payload.ack = {
-    subject: kind === "apply" ? `Got it! You’ve applied for ${proj.short} (${id})` : kind === "submit" ? `Submission received: ${proj.short} (${appid})` : "Welcome to Clean Energy Forum",
+  } else if (!flagged) payload.ack = {
+    subject: "Welcome to Clean Energy Forum",
     first: (v.name || "").split(/\s+/)[0] || "there",
-    text: kind === "apply" ? `You’ve applied for ${proj.short}: “${proj.title}”. Your application ID is ${id}. We’ll reply by ${ROUND.replyByText}.` : FORMS[kind].done || "Thank you. We have your details.",
-    steps: kind === "apply" ? [] : FORMS[kind].next || [],
-    whatsapp: kind === "apply" || kind === "submit" ? "" : SITE.whatsapp, site: SITE.url, contact: SITE.email,
-    agree: kind === "apply" && proj.agree ? proj.agree : null,
-    starter: kind === "apply" ? ROUND.starter || "" : "",
+    text: FORMS[kind].done || "Thank you. We have your details.",
+    steps: FORMS[kind].next || [], whatsapp: SITE.whatsapp, site: SITE.url, contact: SITE.email,
   };
-  try {
-    const r = await fetch(env.SHEET_WEBHOOK_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload), redirect: "follow" });
-    let j = {}; try { j = JSON.parse(await r.text()); } catch {}
-    if (j && j.ok === false && MESSAGES[j.code]) return json({ ok: false, error: MESSAGES[j.code] }, 400);
-    if (!r.ok || !j.ok) return json({ ok: false, error: "Could not save. Please try again." }, 502);
-  } catch { return json({ ok: false, error: "Could not save. Please try again." }, 502); }
-  return json({ ok: true, ...(id ? { id } : {}) });
+  const [err] = await send(payload);
+  if (err) return err;
+  return json({ ok: true, ...(id ? { id, key } : {}) });
+}
+
+/* What every welcome email needs to say, worked out here so the wording lives with the site. */
+function welcomeInfo(proj, id, key, teamUrl) {
+  return {
+    id, problem: proj.short, project: proj.title, link: teamUrl(id, key), page: SITE.url + "/research/" + proj.slug + "/",
+    kickoff: ROUND.kickoffText, checkin: ROUND.checkinText, final: ROUND.finalText, review: ROUND.reviewText,
+    mentor: proj.mentor || "", data: proj.privateRepo ? "We’ll share the confidential data through a private link on your team page before kick-off. Never forward it." : "",
+    agree: proj.agree ? { id: proj.agree.id, title: proj.agree.title, text: proj.agree.text } : null,
+    starter: ROUND.starter || "", site: SITE.url, contact: SITE.email,
+  };
 }
 
 export function onRequest(context) {
