@@ -28,7 +28,7 @@ with sync_playwright() as p:
         pg.click('.pcard[href="/research/cool-roofs/"]'); pg.wait_for_timeout(1300)
         ok("/research/cool-roofs/" in pg.url and pg.locator(".art-roofs").count() >= 1, f"{w} card opens the problem page")
         ok(pg.locator(".wsec").count() >= 9 and pg.locator(".weeks li").count() == 5 and pg.locator(".faq details").count() == 17, f"{w} all sections, 5 weeks, 17 FAQs (7 for this problem + 10 common)")
-        ok("What exactly is confidential?" in pg.inner_text(".faq"), f"{w} problem 01 confidentiality FAQ")
+        ok("What exactly is confidential?" in pg.inner_text(".faq") and pg.evaluate("document.querySelector('.wbody').lastElementChild.id") == "faq", f"{w} problem 01 FAQs, last on the page")
         if w < 900:
             pg.evaluate("scrollTo(0,1800)"); pg.wait_for_timeout(700)
             ok("show" in (pg.get_attribute(".sticky-apply", "class") or ""), f"{w} sticky Apply appears while reading")
@@ -43,8 +43,10 @@ with sync_playwright() as p:
         ok(pg.is_visible('#f-apply [data-f=sign] .ferr'), f"{w} signature must match the name")
         pg.fill("#apply-sign", "ravi kumar")
         # team: leader tick and max 2 teammates
-        chip(pg, "team", "team"); pg.wait_for_timeout(150)
-        ok(pg.is_visible('#f-apply [data-f=leader]') and "Each teammate will get an email" in pg.inner_text('#f-apply [data-f=leader]'), f"{w} leader confirmation with warning")
+        ok(pg.locator("#f-apply .fgrid > *").first.get_attribute("data-f") == "team" and pg.locator("#f-apply .bigopt").count() == 2 and not pg.is_visible("#f-apply [data-f=mates]"), f"{w} alone/team cards first, team block hidden")
+        pg.click('#f-apply label.bigopt:has(input[value="team"])'); pg.wait_for_timeout(150)
+        ok(pg.is_visible("#f-apply .fhead[data-when]") and pg.is_visible("#f-apply [data-f=mates]"), f"{w} picking team opens the team block")
+        ok(pg.is_visible('#f-apply [data-f=leader]') and "Each teammate gets the welcome email" in pg.inner_text('#f-apply [data-f=leader]'), f"{w} leader confirmation with warning")
         pg.click("#f-apply .addp"); pg.wait_for_timeout(100)
         ok(pg.locator("#f-apply .prow").count() == 2 and not pg.is_visible("#f-apply .addp"), f"{w} at most 2 teammates")
         rows = pg.locator("#f-apply .prow")
@@ -57,7 +59,7 @@ with sync_playwright() as p:
         open(MSG, "w").write("Applications for this problem are closed."); pg.wait_for_timeout(2600); pg.click("#f-apply .fsubmit"); pg.wait_for_timeout(9000)
         ok("Applications for this problem are closed." in pg.inner_text("#f-apply .fsend"), f"{w} server message shown to the applicant")
         os.remove(MSG); pg.click("#f-apply .fsubmit"); pg.wait_for_timeout(9000)
-        ok(pg.is_visible("#apply .jdone") and "CR-TEST" in pg.inner_text("#apply .jdone-id") and "/team/#CR-TEST.abcdefghijkmnpqrstu2" in pg.get_attribute("#apply .jdone-go", "href"), f"{w} success shows application ID and team page button")
+        ok(pg.is_visible("#apply .jdone") and "CR-TEST" in pg.inner_text("#apply .jdone-code b") and "/team/#CR-TEST.abcdefghijkmnpqrstu2" in pg.get_attribute("#apply .jdone-go", "href"), f"{w} success shows application ID and team page button")
         L = last()
         ok(L["kind"] == "apply" and L["slug"] == "cool-roofs" and L["team"] == "team" and len(L["mates"]) == 2 and L["leader"] is True and L["agree"] is True and L["sign"] == "ravi kumar" and L["python"] == "bit" and L["ref"] == "whatsapp", f"{w} payload complete ({sorted(L)[:4]}...)")
         # clean air: consent box instead of confidentiality, no private repo later

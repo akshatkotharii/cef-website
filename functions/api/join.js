@@ -94,7 +94,7 @@ export function validate(kind, d, proj = null) {
       else got = got.map(x => clean(x, 60));
       if (f.t === "choice") got = got.slice(0, 1);
       if (f.req && !got.length) return { error: `Please answer: ${f.l}` };
-      v = got.map(x => stripTags((f.o && (f.o.find(o => o[0] === x) || [])[1]) || x)).join(", ");
+      v = got.map(x => stripTags((f.o && (f.o.find(o => o[0] === x) || [])[1]) || x).split("|")[0]).join(", ");
     } else if (f.t === "check") {
       if (f.req && d[f.n] !== true) return { error: `Please confirm: ${f.l}` };
       v = d[f.n] === true ? "Yes" : "No";
@@ -181,8 +181,9 @@ async function handlePost({ request, env }) {
   const v = validate(kind, d, proj);
   if (v.error) return json({ ok: false, error: v.error }, 400);
 
-  /* A failed or missing spam check never throws a real person away: the entry is saved and marked "Failed",
-     and its alert email says "unverified", so the team can glance at it. Team page actions are already
+  /* A failed or missing spam check never throws a real person away (it fails for some real browsers and networks):
+     the entry is saved, marked "Failed" and still gets its emails; the team alert says "unverified" so it can be checked.
+     Bots are stopped by the hidden field and the timing check above, and email sending is rate-limited in Apps Script. Team page actions are already
      proven by the key, so they skip it. */
   let check = "Not set up";
   if (env.TURNSTILE_SECRET && !TEAM_KINDS.includes(kind)) {
@@ -192,7 +193,6 @@ async function handlePost({ request, env }) {
   const teamUrl = (i, k) => `${SITE.url}/team/#${i}.${k}`;
 
   if (kind === "teamlink") {
-    if (flagged) return json({ ok: true });            /* never email anyone for an unverified request */
     const [err] = await send({ action: "link", email: v.email, sheets: Object.values(PROJECTS).map(p => `${p.short} applications`), site: SITE.url, contact: SITE.email });
     return err && err.status === 502 ? err : json({ ok: true });   /* same answer whether or not the email exists */
   }
@@ -231,7 +231,7 @@ async function handlePost({ request, env }) {
     payload.app = {
       id, key, problem: proj.short, project: proj.title, teamname: clean(d.teamname, 60), mates: v.mates,
       emailCols: ["Email", "Teammate 1 email", "Teammate 2 email"], otherSheets: Object.values(PROJECTS).filter(p => p !== proj).map(p => `${p.short} applications`),
-      page: SITE.url + "/research/" + proj.slug + "/", welcome: !flagged, info: welcomeInfo(proj, id, key, teamUrl),
+      page: SITE.url + "/research/" + proj.slug + "/", welcome: true, info: welcomeInfo(proj, id, key, teamUrl),
     };
   } else if (!flagged) payload.ack = {
     subject: "Welcome to Clean Energy Forum",

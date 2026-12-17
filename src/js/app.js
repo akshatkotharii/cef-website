@@ -54,6 +54,7 @@ const ICON={
  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
  wave:'<path d="M12.8 19.6A2 2 0 1 0 14 16H2M17.5 8a2.5 2.5 0 1 1 2 4H2M9.8 4.4A2 2 0 1 1 11 8H2"/>',
  bot:'<path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2M20 14h2M15 13v2M9 13v2"/>',
+ person:'<circle cx="12" cy="8" r="4"/><path d="M20 21a8 8 0 0 0-16 0"/>',
  check:'<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
  calendar:'<path d="M8 2v4M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>',
  doc:'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4M10 9H8M16 13H8M16 17H8"/>',
@@ -156,11 +157,11 @@ ${pathsHtml()}
 <h2>What you can do here.</h2>
 <div class="items">${WHAT.map(w=>`<div class="item">${icon(w[0])}<h3>${w[1]}</h3><p>${w[2]}</p></div>`).join("")}</div>
 </div></div></section>
-<section class="section alt" id="s-projects"><div class="wrap">
+${PROBLEMS.some(WIN)?roundHtml(true):`<section class="section alt" id="s-projects"><div class="wrap">
 <div class="sec-head"><h2>${list.length&&!open.length?"Projects":"Open problems"}</h2><a class="textlink" href="/research/">All projects${ARR}</a></div>
 ${stepsHtml()}
 ${list.length?`<div class="grid even">${list.map(p=>problemTile(p)).join("")}</div>`:soonPanel("research",proposeBtn(),3)}
-</div></section>
+</div></section>`}
 <section class="section" id="s-news"><div class="wrap">
 <div class="sec-head"><h2>What’s happening</h2><span class="links2"><a class="textlink" href="/events/">All events${ARR}</a><a class="textlink" href="/dispatches/">All ${NAMES.insights.toLowerCase()}${ARR}</a></span></div>
 <div class="grid even two">${ev?eventTile(ev,EVENTS.indexOf(ev)):soonCard("events")}${ins?insightTile(ins,0,""):soonCard("insights")}</div>
@@ -223,7 +224,7 @@ const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&g
 const ERRS={email:"Please enter a valid email address.",url:"Please enter a full link starting with https://",chips:"Please choose at least one.",choice:"Please choose one.",check:"Please tick this box.",text:"This is required.",textarea:"This is required.",tel:"Please enter a phone number."};
 const REQ=`<span class="req" aria-hidden="true">*</span>`;
 function fieldHtml(fid,f,opt={}){
-  if(f.t==="head")return `<h3 class="fhead">${f.l}</h3>`;
+  if(f.t==="head")return `<h3 class="fhead"${f.when?` data-when="${f.when[0]}:${f.when[1]}"`:""}>${f.l}</h3>`;
   if(f.t==="more")return `<details class="more"><summary>${f.l} <span class="opt">Optional</span></summary><div class="fgrid">${f.f.map(x=>fieldHtml(fid,x,{...opt,inMore:1})).join("")}</div></details>`;
   if(f.from&&!opt[f.from])return "";
   const id=`${fid}-${f.n}`,when=f.when?` data-when="${f.when[0]}:${f.when[1]}"`:"",tag=f.req?`${REQ}${f.hint&&f.hint!=="Optional"?`<span class="opt">${f.hint}</span>`:""}`:`<span class="opt">${f.hint||"Optional"}</span>`;
@@ -231,6 +232,7 @@ function fieldHtml(fid,f,opt={}){
   if(f.t==="chips"||f.t==="choice"){
     const opts=f.from?(opt[f.from]||[]):f.o;if(!opts.length)return "";
     const type=f.t==="chips"?"checkbox":"radio";
+    if(f.big)return `<fieldset class="fld full bigpick" data-f="${f.n}"${when} data-req="1"><legend>${f.l} ${tag}</legend><div class="bigopts">${opts.map(o=>{const [t,d]=o[1].split("|");return `<label class="bigopt"><input type="radio" name="${f.n}" value="${esc(o[0])}"${f.def===o[0]?" checked":""}><span class="bo-i" aria-hidden="true"><svg viewBox="0 0 24 24">${ICON[o[0]==="team"?"connect":"person"]}</svg></span><span class="bo-t"><b>${t}</b><small>${d||""}</small></span><i class="bo-c" aria-hidden="true"></i></label>`}).join("")}</div>${err}</fieldset>`;
     return `<fieldset class="fld full" data-f="${f.n}"${when}${f.req?' data-req="1"':""}><legend>${f.l} ${tag}</legend><div class="chips${type==="radio"?" one":""}">${opts.map(o=>`<label class="chip"><input type="${type}" name="${f.n}" value="${esc(o[0])}"${f.def===o[0]?" checked":""}><span>${o[1]}</span></label>`).join("")}</div>${err}</fieldset>`}
   if(f.t==="check")return `<div class="fld full" data-f="${f.n}"${when}><label class="chk"><input type="checkbox" id="${id}" name="${f.n}" value="yes"${f.req?" required":""}${f.on?" checked":""}><span>${typeof opt[f.from]==="string"?opt[f.from]:f.l}${f.req?" "+REQ:""}</span></label>${f.note?`<p class="fnote2">${f.note}</p>`:""}${err}</div>`;
   if(f.t==="agree"){const a=opt[f.from];return `<div class="fld full agreebox" data-f="${f.n}"${when}><p class="ag-t">${a.title}<span>${a.id}</span></p><p class="ag-x">${a.text}</p><label class="chk"><input type="checkbox" id="${id}" name="${f.n}" value="yes" required><span>I have read and agree to the ${a.title.toLowerCase()}. ${REQ}</span></label><p class="ferr" id="${id}-e" hidden>Please tick to accept.</p></div>`}
@@ -249,7 +251,7 @@ function formHtml(key,opt={}){
 <div class="jacts"><button class="btn btn-primary fsubmit" type="submit"><span>${F.submit}</span>${ARR}</button></div>
 ${["teamedit","checkin","submit"].includes(key)?"":`<p class="fnote">${F.note?F.note+" ":""}We use your details only to contact you about Clean Energy Forum. We never sell or share them.</p>`}</form>
 <div class="jdone" hidden tabindex="-1"><div class="tick"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
-<h2 class="jdone-t">Thank you.</h2>${key==="apply"?`<p class="jdone-id" hidden>Your application ID <b></b></p>`:""}<p>${F.done}</p>${key==="apply"?`<p class="fnote">Can’t see the email? Check your spam folder. You can also open your team page right now:</p>`:""}
+<h2 class="jdone-t">Thank you.</h2>${key==="apply"?`<div class="jdone-code" hidden><span>Your application ID</span><b></b><button type="button" class="btn jcopy">Copy</button><small>Keep it. You and your teammates sign in to your team page with it and your email.</small></div>`:""}<p>${F.done}</p>
 <div class="jacts">${key!=="apply"&&!TEAMFORMS.includes(key)&&CONFIG.whatsappUrl?`<a class="btn btn-primary" href="${CONFIG.whatsappUrl}" target="_blank" rel="noopener">Join our WhatsApp community${ARR}</a>`:""}${TEAMFORMS.includes(key)?"":key!=="apply"?`<button class="btn${CONFIG.whatsappUrl?"":" btn-primary"}" type="button" data-share>Invite someone</button><a class="btn btn-ghost" href="/">Back to the home page</a>`:`<a class="btn btn-primary jdone-go" href="/team/">Open your team page${ARR}</a><button class="btn" type="button" data-share data-url="${opt.slug?SITE+"/research/"+opt.slug+"/?ref=share":""}" data-text="${esc(opt.project||"")}: I just applied. You should too.">Tell a friend</button>`}</div></div>`;
 }
 const PATHKEYS=["community","mentor","partner","support"];
@@ -338,15 +340,15 @@ const artFor=(p,mini)=>p.poster?`<img class="poster" src="${p.poster}" alt="Post
 
 /* Research page: the round banner and the two problem cards */
 const steps5=()=>`<ol class="steps5" data-draw>${ROUND.steps.map((s,i)=>`<li style="--k:${i}"><span class="sn">${i+1}</span><b>${s[0]}</b><small>${s[1]}</small></li>`).join("")}</ol>`;
-function roundHtml(){
+function roundHtml(home){
   const ps=PROBLEMS.filter(WIN),open=ps.some(isOpen);
-  return `<section class="section round" id="s-problems"><div class="wrap">
+  return `<section class="section round${home?" home-round":""}" id="${home?"s-projects":"s-problems"}"><div class="wrap">
 <div class="rbanner"><p class="eyebrow rb-l">${ROUND.label.toUpperCase()} · ${open?"APPLICATIONS OPEN":"APPLICATIONS CLOSED"}</p>
 <h2>${ROUND.heading}</h2><p class="rb-line">${ROUND.line}</p>${open?countdown(ROUND.deadline,"big"):""}</div>
 <div class="pcards">${ps.map(p=>`<a class="pcard" href="${urlOf("p-"+p.slug)}"><div class="pc-art">${artFor(p,true)}<span class="pc-no">Problem ${p.no}</span></div>
 <div class="pc-body"><h3>${p.title}</h3><p>${p.desc}</p><span class="pc-chips">${p.chips.map(c=>`<em>${c}</em>`).join("")}</span><span class="go">See the problem${ARR}</span></div></a>`).join("")}</div>
-<div class="rhow"><h3>How it works</h3>${steps5()}<p class="honest">${ROUND.honest}</p></div>
-<div class="acts rb-acts"><a class="btn btn-ghost" href="/join/?path=mentor&help=problem">Propose a problem</a><a class="btn btn-ghost" href="/join/?wants=projects">Tell me about the next round</a></div>
+${home?`<div class="acts rb-acts"><a class="btn btn-primary" href="/research/">See both problems${ARR}</a><a class="btn btn-ghost" href="/team/">Already applied? Team page</a></div>`:`<div class="rhow"><h3>How it works</h3>${steps5()}<p class="honest">${ROUND.honest}</p></div>
+<div class="acts rb-acts"><a class="btn btn-ghost" href="/join/?path=mentor&help=problem">Propose a problem</a><a class="btn btn-ghost" href="/join/?wants=projects">Tell me about the next round</a></div>`}
 </div></section>`;
 }
 
@@ -378,11 +380,11 @@ ${open?countdown(p.deadline||ROUND.deadline):""}</div>
 <p class="rules-more">Also: give ${p.commit}, attend the week 2 check-in and the week 5 review${p.privateRepo?", and keep your code in a private repository shared only with the mentor":""}. Teams are up to 3 people; one person applies for the team and confirms everyone agrees.</p></div></div></section>
 <section class="wsec split" id="get"><div>${H(11,"What you get")}<ul class="handin">${ROUND.get.map(g=>`<li>${icon("check")}<span>${g}</span></li>`).join("")}</ul></div>
 <div><p class="snum">&nbsp;</p><h2>What this isn’t</h2><p class="big muted">${ROUND.isnt}</p></div></section>
-<section class="wsec" id="faq"><h2>Questions</h2><div class="faq">${[...(p.faq||[]),...ROUND.faq].map(q=>`<details><summary>${q[0]}</summary><p>${rich(q[1])}</p></details>`).join("")}</div></section>
 ${open?`<section class="wsec apply-sec" id="apply" data-slug="${p.slug}"><p class="snum">Apply</p><h2>Apply for Problem ${p.no}</h2>
 <p class="apply-lead">About 3 minutes. Alone or as a team of up to 3: one person applies for the whole team. ${p.deadline?`Closes ${deadlineText(p.deadline)}.`:""}</p>
 <div class="jcard">${formHtml("apply",{project:p.title,slug:p.slug,agree:p.agree})}</div><p class="applied-already">Already applied? <a class="ilink" href="/team/">Open your team page</a></p></section>`:`<section class="wsec" id="apply"><h2>Applications are closed</h2><p class="big muted">Want to hear about the next round?</p><p><a class="btn btn-primary" href="/join/?wants=projects">Tell me about the next round</a></p></section>`}
 ${other?`<a class="other" href="${urlOf("p-"+other.slug)}"><span>Problem ${other.no}</span><b>${other.title}</b>${ARR}</a>`:""}
+<section class="wsec" id="faq"><h2>Questions</h2><div class="faq">${[...(p.faq||[]),...ROUND.faq].map(q=>`<details><summary>${q[0]}</summary><p>${rich(q[1])}</p></details>`).join("")}</div></section>
 </div>
 ${open?`<a class="sticky-apply" href="#apply"><span>Apply for Problem ${p.no}</span>${ARR}</a>`:""}`;
 }
@@ -786,7 +788,7 @@ function bindForm(f,{extra={},onDone}={}){
   const slug=f.closest("[data-slug]")?.dataset.slug||"";const DK=`cef-draft-${key}${slug?"-"+slug:""}`;
   const vals=n=>$$(`[name="${n}"]:checked`,f).map(i=>i.value);
   const visible=fd=>!fd.when||(fd.when[1]==="*"?vals(fd.when[0]).length>0:vals(fd.when[0]).includes(fd.when[1]));
-  const sync=()=>{fields.forEach(fd=>{const b=box(fd.n);if(!b)return;const v=visible(fd);b.hidden=!v;$$("input,textarea",b).forEach(i=>i.disabled=!v);
+  const sync=()=>{$$(".fhead[data-when]",f).forEach(h=>{const [a,v]=h.dataset.when.split(":");h.hidden=!vals(a).includes(v)});fields.forEach(fd=>{const b=box(fd.n);if(!b)return;const v=visible(fd);b.hidden=!v;$$("input,textarea",b).forEach(i=>i.disabled=!v);
       if(fd.notSame){const same=vals(fd.notSame)[0];$$("input",b).forEach(i=>{const hide=i.value===same;i.closest(".chip").hidden=hide;if(hide)i.checked=false})}});
     fields.filter(fd=>fd.prompt).forEach(fd=>{const b=box(fd.n);if(!b)return;const pick=vals(fd.prompt.field)[0];const lab=$("label",b);const txt=(pick&&fd.prompt.map[pick])||fd.l;lab.innerHTML=`${txt} ${fd.req?REQ:'<span class="opt">Optional</span>'}`})};
   const setErr=(fd,bad)=>{const b=box(fd.n);if(!b)return;const e=$(".ferr",b);if(e)e.hidden=!bad;$$("input,textarea",b).forEach(i=>{if(fd.t!=="chips"&&fd.t!=="choice")i.setAttribute("aria-invalid",bad?"true":"false")});b.classList.toggle("bad",bad)};
@@ -845,7 +847,7 @@ function bindForm(f,{extra={},onDone}={}){
       if(onDone&&onDone(rec,res)===false){send.disabled=false;$("span",send).textContent=F.submit;ls.set(DK,null);return}
       f.hidden=true;const d=f.nextElementSibling;const first=(rec.name||"").split(/\s+/)[0];$(".jdone-t",d).textContent=first?`Thank you, ${first}.`:"Thank you.";
       if(key==="community")$(".jdone-t",d).textContent=first?`You are in, ${first}.`:"You are in.";
-      if(key==="apply"){$(".jdone-t",d).textContent=first?`Application sent, ${first}.`:"Application sent.";const idb=$(".jdone-id",d);if(idb&&res.id){idb.hidden=false;$("b",idb).textContent=res.id}if(res.id&&res.key){ls.set("cef-team",{id:res.id,key:res.key});const go=$(".jdone-go",d);if(go)go.href=`/team/#${res.id}.${res.key}`}}
+      if(key==="apply"){$(".jdone-t",d).textContent=first?`Application sent, ${first}.`:"Application sent.";const idb=$(".jdone-code",d);if(idb&&res.id){idb.hidden=false;$("b",idb).textContent=res.id;$(".jcopy",idb).onclick=e=>{navigator.clipboard&&navigator.clipboard.writeText(res.id).then(()=>{e.target.textContent="Copied"},()=>{})}}if(res.id&&res.key){ls.set("cef-team",{id:res.id,key:res.key});const go=$(".jdone-go",d);if(go)go.href=`/team/#${res.id}.${res.key}`}}
       d.hidden=false;d.focus({preventScroll:true});
       if(!d.closest("dialog"))scrollTo({top:d.getBoundingClientRect().top+scrollY-130,behavior:reduce?"auto":"smooth"});
       if(!reduce)d.animate([{opacity:0,transform:"translateY(10px)"},{opacity:1,transform:"none"}],{duration:480,easing:EASE});
