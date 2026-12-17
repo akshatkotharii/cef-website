@@ -38,7 +38,7 @@ ctxActive = { sheet: null, row: 2, n: 1 };
 const ruleBuilder = () => { const b = { whenTextEqualTo: () => b, setBackground: () => b, setRanges(r) { b.r = r; return b; }, build: () => ({ getRanges: () => b.r }) }; return b; };
 const ctx = {
   JSON, String, Object, Date, Math, Array,
-  PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] }) },
+  PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k], setProperty: (k, v) => { props[k] = v; } }) },
   LockService: { getScriptLock: () => ({ waitLock() { }, releaseLock() { } }) },
   SpreadsheetApp: {
     getActiveSpreadsheet: () => ss,
@@ -49,6 +49,7 @@ const ctx = {
   },
   MailApp: { sendEmail: o => mails.push(o), getRemainingDailyQuota: () => 100 },
   ContentService: { MimeType: { JSON: "json" }, createTextOutput: s => ({ setMimeType: () => s }) },
+  Session_: 0, Logger: { log() { } },
   Utilities: { formatDate: () => "21 Dec" },
   CacheService: { getScriptCache: () => ({ get: k => cache[k] ?? null, put: (k, v) => { cache[k] = v; } }) }, Session: { getScriptTimeZone: () => "Asia/Kolkata" },
 };
@@ -153,4 +154,8 @@ ok(mails.length === 3 && mails.every(m => m.htmlBody.includes("/team/#CR-AAAA." 
 mails = [];
 post({ secret: "s3cret", sheet: "Members", title: "Join", name: "Asha", email: "asha@x.in", headers: ["Full name"], values: ["Asha"], pairs: [], ack: { subject: "Welcome", first: "Asha", text: "Hi", site: "s" } });
 ok(tabs.Members.g[0].slice(0, 3).join() === "Submitted,Status,Notes" && mails.length === 1 && mails[0].to === "asha@x.in", "members tab, no alert, welcome email");
+// 7. a failing email is written down, not lost
+ctx.MailApp.sendEmail = () => { throw new Error("Service invoked too many times for one day: email."); };
+post(appRow("CR-EEEE", "Zed", "zed@x.in", [], "zedzedzedzedzedzedze"));
+ok(tabs["Email problems"] && tabs["Email problems"].g.some(r => /too many times/.test(r[3] || "")) && /too many times/.test(props.LAST_MAIL_ERROR || ""), "email failures logged in the sheet");
 console.log(`gs tests: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
