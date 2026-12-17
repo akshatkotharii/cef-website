@@ -72,12 +72,12 @@ const ICON={
 const icon=k=>`<span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24">${ICON[k]}</svg></span>`;
 
 /* ═════════ ADDRESSES · every page has its own real URL ═════════ */
-const PATHS={home:"/",join:"/join/",research:"/research/",events:"/events/",insights:"/dispatches/",community:"/community/",about:"/about/",leadership:"/leadership/",mentors:"/mentors/"};
-const urlOf=t=>t.startsWith("p-")?`/research/${t.slice(2)}/`:t.startsWith("s-")?`/research/${t.slice(2)}/submit/`:(PATHS[t]||"/");
+const PATHS={home:"/",join:"/join/",research:"/research/",events:"/events/",insights:"/dispatches/",community:"/community/",about:"/about/",leadership:"/leadership/",mentors:"/mentors/",team:"/team/"};
+const urlOf=t=>t.startsWith("p-")?`/research/${t.slice(2)}/`:(PATHS[t]||"/");
 const tokOf=path=>{
   let p=path.replace(/index\.html$/,"");if(!p.endsWith("/"))p+="/";
   const hit=Object.keys(PATHS).find(k=>PATHS[k]===p);if(hit)return hit;
-  const s=p.match(/^\/research\/([^/]+)\/submit\/$/);if(s)return "s-"+decodeURIComponent(s[1]);
+  if(/^\/research\/[^/]+\/submit\/$/.test(p))return "team";
   const m=p.match(/^\/research\/([^/]+)\/$/);return m?"p-"+decodeURIComponent(m[1]):null;
 };
 
@@ -221,18 +221,19 @@ mentors:()=>!MENTORS.length?soonPage("Mentors","leadership"):`${pageHero("Mentor
 /* ═════════ FORMS ENGINE · builds every form from FORMS in content.js ═════════ */
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const ERRS={email:"Please enter a valid email address.",url:"Please enter a full link starting with https://",chips:"Please choose at least one.",choice:"Please choose one.",check:"Please tick this box.",text:"This is required.",textarea:"This is required.",tel:"Please enter a phone number."};
+const REQ=`<span class="req" aria-hidden="true">*</span>`;
 function fieldHtml(fid,f,opt={}){
   if(f.t==="head")return `<h3 class="fhead">${f.l}</h3>`;
   if(f.t==="more")return `<details class="more"><summary>${f.l} <span class="opt">Optional</span></summary><div class="fgrid">${f.f.map(x=>fieldHtml(fid,x,{...opt,inMore:1})).join("")}</div></details>`;
   if(f.from&&!opt[f.from])return "";
-  const id=`${fid}-${f.n}`,when=f.when?` data-when="${f.when[0]}:${f.when[1]}"`:"",tag=f.req?(f.hint&&f.hint!=="Optional"?`<span class="opt">${f.hint}</span>`:""):`<span class="opt">${f.hint||"Optional"}</span>`;
+  const id=`${fid}-${f.n}`,when=f.when?` data-when="${f.when[0]}:${f.when[1]}"`:"",tag=f.req?`${REQ}${f.hint&&f.hint!=="Optional"?`<span class="opt">${f.hint}</span>`:""}`:`<span class="opt">${f.hint||"Optional"}</span>`;
   const err=`<p class="ferr" id="${id}-e" hidden>${ERRS[f.t]||ERRS.text}</p>`;
   if(f.t==="chips"||f.t==="choice"){
     const opts=f.from?(opt[f.from]||[]):f.o;if(!opts.length)return "";
     const type=f.t==="chips"?"checkbox":"radio";
     return `<fieldset class="fld full" data-f="${f.n}"${when}${f.req?' data-req="1"':""}><legend>${f.l} ${tag}</legend><div class="chips${type==="radio"?" one":""}">${opts.map(o=>`<label class="chip"><input type="${type}" name="${f.n}" value="${esc(o[0])}"${f.def===o[0]?" checked":""}><span>${o[1]}</span></label>`).join("")}</div>${err}</fieldset>`}
-  if(f.t==="check")return `<div class="fld full" data-f="${f.n}"${when}><label class="chk"><input type="checkbox" id="${id}" name="${f.n}" value="yes"${f.req?" required":""}${f.on?" checked":""}><span>${typeof opt[f.from]==="string"?opt[f.from]:f.l}</span></label>${f.note?`<p class="fnote2">${f.note}</p>`:""}${err}</div>`;
-  if(f.t==="agree"){const a=opt[f.from];return `<div class="fld full agreebox" data-f="${f.n}"${when}><p class="ag-t">${a.title}<span>${a.id}</span></p><p class="ag-x">${a.text}</p><label class="chk"><input type="checkbox" id="${id}" name="${f.n}" value="yes" required><span>I have read and agree to the ${a.title.toLowerCase()}.</span></label><p class="ferr" id="${id}-e" hidden>Please tick to accept.</p></div>`}
+  if(f.t==="check")return `<div class="fld full" data-f="${f.n}"${when}><label class="chk"><input type="checkbox" id="${id}" name="${f.n}" value="yes"${f.req?" required":""}${f.on?" checked":""}><span>${typeof opt[f.from]==="string"?opt[f.from]:f.l}${f.req?" "+REQ:""}</span></label>${f.note?`<p class="fnote2">${f.note}</p>`:""}${err}</div>`;
+  if(f.t==="agree"){const a=opt[f.from];return `<div class="fld full agreebox" data-f="${f.n}"${when}><p class="ag-t">${a.title}<span>${a.id}</span></p><p class="ag-x">${a.text}</p><label class="chk"><input type="checkbox" id="${id}" name="${f.n}" value="yes" required><span>I have read and agree to the ${a.title.toLowerCase()}. ${REQ}</span></label><p class="ferr" id="${id}-e" hidden>Please tick to accept.</p></div>`}
   if(f.t==="people"){
     const row=i=>`<div class="prow"><input aria-label="Teammate ${i} name" data-k="name" placeholder="Name" maxlength="100" autocomplete="off"><input aria-label="Teammate ${i} email" data-k="email" type="email" inputmode="email" placeholder="Email" maxlength="160" autocomplete="off"><button type="button" class="prm" aria-label="Remove teammate ${i}">×</button></div>`;
     return `<fieldset class="fld full pfield" data-f="${f.n}"${when}${f.req?' data-req="1"':""} data-max="${f.max||3}"><legend>${f.l} ${tag}</legend><div class="prows">${row(1)}</div><button type="button" class="addp">+ Add a teammate</button><p class="ferr" id="${id}-e" hidden>Add each teammate's name and a valid email.</p></fieldset>`}
@@ -242,16 +243,17 @@ function fieldHtml(fid,f,opt={}){
 }
 function formHtml(key,opt={}){
   const F=FORMS[key];
-  return `<form class="cform" id="f-${key}" data-form="${key}"${opt.project?` data-project="${esc(opt.project)}"`:""}${opt.slug?` data-slug="${esc(opt.slug)}"`:""} novalidate><div class="fgrid">${F.fields.map(f=>fieldHtml(key,f,opt)).join("")}</div>
+  return `<form class="cform" id="f-${key}" data-form="${key}"${opt.project?` data-project="${esc(opt.project)}"`:""}${opt.slug?` data-slug="${esc(opt.slug)}"`:""}${opt.nots?" data-nots=\"1\"":""} novalidate>${flatFields(F.fields).some(f=>f.req&&(!f.from||opt[f.from]))?`<p class="reqnote">Fields marked ${REQ} are required.</p>`:""}<div class="fgrid">${F.fields.map(f=>fieldHtml(key,f,opt)).join("")}</div>
 <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true"><div class="ts"></div>
 <p class="ferr fsend" role="alert" hidden></p>
 <div class="jacts"><button class="btn btn-primary fsubmit" type="submit"><span>${F.submit}</span>${ARR}</button></div>
-<p class="fnote">${F.note?F.note+" ":""}We use your details only to contact you about Clean Energy Forum. We never sell or share them.</p></form>
+${["teamedit","checkin","submit"].includes(key)?"":`<p class="fnote">${F.note?F.note+" ":""}We use your details only to contact you about Clean Energy Forum. We never sell or share them.</p>`}</form>
 <div class="jdone" hidden tabindex="-1"><div class="tick"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
-<h2 class="jdone-t">Thank you.</h2>${key==="apply"?`<p class="jdone-id" hidden>Your application ID <b></b></p>`:""}<p>${F.done}</p>${key==="apply"?`<p class="jdone-team" hidden>We’ve also emailed your teammates the rules and your application ID.</p><p class="fnote">Check your inbox (and spam folder) for the confirmation email.</p>`:""}
-<div class="jacts">${!["apply","submit"].includes(key)&&CONFIG.whatsappUrl?`<a class="btn btn-primary" href="${CONFIG.whatsappUrl}" target="_blank" rel="noopener">Join our WhatsApp community${ARR}</a>`:""}${key==="submit"?`<a class="btn btn-primary" href="/research/">Back to Research</a>`:key!=="apply"?`<button class="btn${CONFIG.whatsappUrl?"":" btn-primary"}" type="button" data-share>Invite someone</button><a class="btn btn-ghost" href="/">Back to the home page</a>`:`<button class="btn btn-primary" type="button" data-share data-url="${opt.slug?SITE+"/research/"+opt.slug+"/?ref=share":""}" data-text="${esc(opt.project||"")}: I just applied. You should too.">Tell a friend</button><a class="btn btn-ghost" href="/research/">See the other problem</a>`}</div></div>`;
+<h2 class="jdone-t">Thank you.</h2>${key==="apply"?`<p class="jdone-id" hidden>Your application ID <b></b></p>`:""}<p>${F.done}</p>${key==="apply"?`<p class="fnote">Can’t see the email? Check your spam folder. You can also open your team page right now:</p>`:""}
+<div class="jacts">${key!=="apply"&&!TEAMFORMS.includes(key)&&CONFIG.whatsappUrl?`<a class="btn btn-primary" href="${CONFIG.whatsappUrl}" target="_blank" rel="noopener">Join our WhatsApp community${ARR}</a>`:""}${TEAMFORMS.includes(key)?"":key!=="apply"?`<button class="btn${CONFIG.whatsappUrl?"":" btn-primary"}" type="button" data-share>Invite someone</button><a class="btn btn-ghost" href="/">Back to the home page</a>`:`<a class="btn btn-primary jdone-go" href="/team/">Open your team page${ARR}</a><button class="btn" type="button" data-share data-url="${opt.slug?SITE+"/research/"+opt.slug+"/?ref=share":""}" data-text="${esc(opt.project||"")}: I just applied. You should too.">Tell a friend</button>`}</div></div>`;
 }
 const PATHKEYS=["community","mentor","partner","support"];
+const TEAMFORMS=["teamedit","checkin","submit","teamlink"];
 P.join=()=>`<section class="phero jhero cells"><div class="wrap"><h1 data-split>${JOINPAGE.title}</h1><p class="phero-sub">${JOINPAGE.lead}</p></div></section>
 <section class="section jsec"><div class="wrap">
 <div class="paths" role="radiogroup" aria-label="How would you like to join?">${PATHKEYS.map((k,i)=>{const F=FORMS[k];return `<button type="button" class="path" role="radio" aria-checked="${i===0}" data-path="${k}" id="p-${k}">${icon(F.icon)}<span class="ptag">${F.tag}</span><b>${F.title}</b><span class="pdesc">${F.pitch}</span><span class="pmeta">${F.time}${k!=="community"?` · ${REPLY.replace(".","")}`:""}</span><i class="pcheck" aria-hidden="true"></i></button>`}).join("")}</div>
@@ -376,25 +378,85 @@ ${open?countdown(p.deadline||ROUND.deadline):""}</div>
 <p class="rules-more">Also: give ${p.commit}, attend the week 2 check-in and the week 5 review${p.privateRepo?", and keep your code in a private repository shared only with the mentor":""}. Teams are up to 3 people; one person applies for the team and confirms everyone agrees.</p></div></div></section>
 <section class="wsec split" id="get"><div>${H(11,"What you get")}<ul class="handin">${ROUND.get.map(g=>`<li>${icon("check")}<span>${g}</span></li>`).join("")}</ul></div>
 <div><p class="snum">&nbsp;</p><h2>What this isn’t</h2><p class="big muted">${ROUND.isnt}</p></div></section>
-<section class="wsec" id="faq"><h2>Questions</h2><div class="faq">${ROUND.faq.map(q=>`<details><summary>${q[0]}</summary><p>${rich(q[1])}</p></details>`).join("")}</div></section>
+<section class="wsec" id="faq"><h2>Questions</h2><div class="faq">${[...(p.faq||[]),...ROUND.faq].map(q=>`<details><summary>${q[0]}</summary><p>${rich(q[1])}</p></details>`).join("")}</div></section>
 ${open?`<section class="wsec apply-sec" id="apply" data-slug="${p.slug}"><p class="snum">Apply</p><h2>Apply for Problem ${p.no}</h2>
 <p class="apply-lead">About 3 minutes. Alone or as a team of up to 3: one person applies for the whole team. ${p.deadline?`Closes ${deadlineText(p.deadline)}.`:""}</p>
-<div class="jcard">${formHtml("apply",{project:p.title,slug:p.slug,agree:p.agree})}</div></section>`:`<section class="wsec" id="apply"><h2>Applications are closed</h2><p class="big muted">Want to hear about the next round?</p><p><a class="btn btn-primary" href="/join/?wants=projects">Tell me about the next round</a></p></section>`}
+<div class="jcard">${formHtml("apply",{project:p.title,slug:p.slug,agree:p.agree})}</div><p class="applied-already">Already applied? <a class="ilink" href="/team/">Open your team page</a></p></section>`:`<section class="wsec" id="apply"><h2>Applications are closed</h2><p class="big muted">Want to hear about the next round?</p><p><a class="btn btn-primary" href="/join/?wants=projects">Tell me about the next round</a></p></section>`}
 ${other?`<a class="other" href="${urlOf("p-"+other.slug)}"><span>Problem ${other.no}</span><b>${other.title}</b>${ARR}</a>`:""}
 </div>
 ${open?`<a class="sticky-apply" href="#apply"><span>Apply for Problem ${p.no}</span>${ARR}</a>`:""}`;
 }
 
-/* week-5 submissions: /research/<problem>/submit/ (not listed in search engines) */
-function submitPage(p){
-  return `<section class="phero"><div class="wrap"><a class="crumb" href="${urlOf("p-"+p.slug)}"><svg class="arr" style="transform:scaleX(-1)" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8h10"/><path d="M8.5 3.5 13 8l-4.5 4.5"/></svg>Problem ${p.no}</a>
-<h1>Submit your work</h1><p class="phero-sub">${p.short} · for accepted teams. One person submits for the team; submitting again replaces the earlier one.</p></div></section>
-<section class="section" data-slug="${p.slug}"><div class="wrap join"><div class="jcard">${formHtml("submit",{project:p.title,slug:p.slug,privateRepo:p.privateRepo})}</div>
-<aside class="jside"><h2 class="jsh">What to hand in</h2><ul class="handin">${p.handin.map(h=>`<li>${icon("check")}<span>${h}</span></li>`).join("")}</ul>
-${p.privateRepo?`<p class="rules-more">Keep your code in a <b>private</b> repository and share it only with the mentor. Never upload the homes, coordinates or images anywhere public.</p>`:""}
-<p class="jmail">Problems? Write to <a class="ilink" data-email href="mailto:${CONFIG.contactEmail}">${CONFIG.contactEmail}</a></p></aside></div></section>`;
-}
+/* ═════════ TEAM PAGE · /team/ · private to each team: opened from the emailed link (#ID.key) or with ID + a member's email ═════════ */
+P.team=()=>`<section class="phero"><div class="wrap"><h1>Your team page</h1><p class="phero-sub">${ROUND.label}: see your team, do your week 2 check-in and hand in your final work.</p></div></section>
+<section class="section tsec"><div class="wrap" id="teamapp">
+<div class="tlogin">
+<div class="jcard"><h2 class="jh">Sign in</h2><p class="muted">Tap the button in your welcome email, or sign in here with your application ID and the email you or your team applied with.</p>
+<form class="cform" id="tlogin-f" novalidate><p class="reqnote">Fields marked ${REQ} are required.</p><div class="fgrid">
+<div class="fld half"><label for="tl-id">Application ID ${REQ}</label><input id="tl-id" name="id" required maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="e.g. CR-7K2Q"></div>
+<div class="fld half"><label for="tl-email">Your email ${REQ}</label><input id="tl-email" name="email" type="email" inputmode="email" required maxlength="160" autocomplete="email"></div></div>
+<p class="ferr fsend" role="alert" hidden></p><div class="jacts"><button class="btn btn-primary fsubmit" type="submit"><span>Open team page</span>${ARR}</button></div></form></div>
+<div class="jcard tlost"><h2 class="jh">Lost your ID or link?</h2>${formHtml("teamlink")}</div>
+</div>
+<div class="tdash" hidden aria-live="polite"></div>
+</div></section>`;
 
+function teamDash(t,flash){
+  const pr=PROBLEMS.find(p=>p.slug===t.slug)||{},ci=t.checkin,sb=t.submission;
+  const sent=(o,lab)=>o?`<p class="tstat ok">${icon("check")}<span>${lab} sent ${esc(o.Submitted||"")}${o["Times sent"]>1?` (sent ${o["Times sent"]} times)`:""}. Sending again replaces it.</span></p>`:"";
+  const member=(m,lead)=>`<li><b>${esc(m.name)}</b><span>${esc(m.email)}</span>${lead?`<em>Applied</em>`:""}</li>`;
+  const dates=[["Kick-off",fmtDate(ROUND.kickoff),Date.now()>Date.parse(ROUND.kickoff)],["Week 2 check-in due",deadlineText(ROUND.checkinDue),!!ci],["Final submission due",deadlineText(ROUND.finalDue),!!sb],["Review","Week of "+fmtDate(ROUND.review),false]];
+  return `${flash?`<div class="tflash" role="status">${icon("check")}<span>${esc(flash)}</span></div>`:""}
+<div class="thead"><div><p class="eyebrow">Problem ${pr.no||""} · ${esc(t.short)}</p><h2>${esc(t.title)}</h2>
+<p class="tmeta"><span>Application ID <b>${esc(t.id)}</b></span>${t.teamname?`<span>Team <b>${esc(t.teamname)}</b></span>`:""}</p></div>
+<button type="button" class="btn btn-ghost tout">Sign out</button></div>
+<div class="tgrid"><div class="tmain">
+<section class="tcard" id="t-team"><h3>Your team</h3><ul class="tmembers">${member(t.lead,1)}${t.mates.map(m=>member(m)).join("")}</ul>
+<details class="tedit"><summary>Change team</summary><p class="muted">Add, remove or change teammates (up to 3 people in all). Everyone on the team, old and new, gets an email about it. New teammates get the welcome email with the rules.</p>${formHtml("teamedit",{nots:1})}</details></section>
+<section class="tcard" id="t-checkin"><h3>Week 2 check-in</h3><p class="muted">Due ${deadlineText(ROUND.checkinDue)}. Five minutes: tell your mentor where you are, so the week 2 call is useful.</p>${sent(ci,"Check-in")}${formHtml("checkin",{nots:1})}</section>
+<section class="tcard" id="t-submit"><h3>Final submission</h3><p class="muted">Due ${deadlineText(ROUND.finalDue)}. One person hands in for the team.</p>${sent(sb,"Final submission")}${formHtml("submit",{nots:1,privateRepo:t.privateRepo})}</section>
+</div><aside class="tside">
+<section class="tcard"><h3>Dates</h3><ol class="tdates">${dates.map(d=>`<li class="${d[2]?"done":""}"><i>${d[2]?icon("check"):""}</i><span>${d[0]}</span><b>${d[1]}</b></li>`).join("")}</ol></section>
+${t.privateRepo?`<section class="tcard tdata"><h3>Your data</h3>${t.dataLink&&/^https:\/\//.test(t.dataLink)?`<p>Confidential. Use it only for this project and never forward the link.</p><a class="btn btn-primary" href="${esc(t.dataLink)}" target="_blank" rel="noopener noreferrer">Open the data${ARR}</a>`:`<p class="muted">We’ll put the private data link here before kick-off, and email you when it’s ready.</p>`}</section>`:""}
+<section class="tcard"><h3>Stay in touch</h3>${t.whatsapp&&/^https:\/\//.test(t.whatsapp)?`<p><a class="btn" href="${esc(t.whatsapp)}" target="_blank" rel="noopener">Participants’ WhatsApp group${ARR}</a></p>`:`<p class="muted">The participants’ WhatsApp group link arrives by email before kick-off.</p>`}
+<p><a class="ilink" href="${urlOf("p-"+t.slug)}#rules">Rules</a> · <a class="ilink" href="${urlOf("p-"+t.slug)}#faq">FAQs</a></p><p class="jmail">Questions? <a class="ilink" data-email href="mailto:${CONFIG.contactEmail}">${CONFIG.contactEmail}</a></p></section>
+</aside></div>`;
+}
+/* puts what the team already sent back into a form, so nothing has to be typed twice */
+function fillForm(f,key,src,t){
+  if(!f)return;flatFields(FORMS[key].fields).forEach(fd=>{
+    if(fd.t==="people"){const ps=t.mates,b=f.querySelector(`[data-f="${fd.n}"]`),rows=$(".prows",b);ps.forEach((x,k)=>{if(k>0){const r=rows.firstElementChild.cloneNode(true);rows.appendChild(r)}const r=rows.children[k];$('[data-k=name]',r).value=x.name;$('[data-k=email]',r).value=x.email});$(".addp",b).hidden=rows.children.length>=+b.dataset.max;return}
+    const i=f.querySelector(`[name="${fd.n}"]`);if(!i)return;
+    const v=fd.n==="teamname"?t.teamname:src?src[fd.l]:"";if(v==null||v==="")return;
+    if(i.type==="checkbox")i.checked=v==="Yes";else i.value=v});
+}
+function initTeam(root){
+  const box=$("#teamapp",root);if(!box)return;
+  $$("form.cform[data-form=teamlink]",box).forEach(f=>bindForm(f));
+  const login=$(".tlogin",box),dash=$(".tdash",box),lf=$("#tlogin-f",box);
+  const m=/^#([A-Za-z]{2}-[A-Za-z0-9]{4})\.([a-z0-9]{20})$/.exec(location.hash);
+  if(m){ls.set("cef-team",{id:m[1].toUpperCase(),key:m[2]});history.replaceState(null,"",location.pathname)}   /* keep the secret out of the address bar */
+  const showLogin=msg=>{dash.hidden=true;login.hidden=false;const e=$(".fsend",lf);e.hidden=!msg;if(msg)e.textContent=msg};
+  const load=async(cred,flash,btn)=>{
+    if(btn){btn.disabled=true;$("span",btn).textContent="Opening…"}else{login.hidden=true;dash.hidden=false;dash.innerHTML=`<p class="tload">Opening your team page…</p>`}
+    try{
+      const j=await postForm({kind:"team",...cred});const t=j.team;ls.set("cef-team",{id:t.id,key:t.key});
+      login.hidden=true;dash.hidden=false;dash.innerHTML=teamDash(t,flash);
+      fillForm($("#f-teamedit",dash),"teamedit",null,t);fillForm($("#f-checkin",dash),"checkin",t.checkin,t);fillForm($("#f-submit",dash),"submit",t.submission,t);
+      const cr={id:t.id,key:t.key};
+      $$("form.cform",dash).forEach(f=>bindForm(f,{extra:cr,onDone:()=>{load(cr,FORMS[f.dataset.form].done);scrollTo({top:box.getBoundingClientRect().top+scrollY-120,behavior:reduce?"auto":"smooth"});return false}}));
+      $(".tout",dash).onclick=()=>{ls.set("cef-team",null);showLogin("");$("#tl-id",lf).focus()};
+      fillLive(dash);
+    }catch(x){
+      if(cred.key&&x.status===400)ls.set("cef-team",null);
+      showLogin(x.status===400&&x.message?x.message:"We couldn’t open your team page just now. Please try again.");
+    }finally{if(btn){btn.disabled=false;$("span",btn).textContent="Open team page"}}
+  };
+  lf.addEventListener("submit",e=>{e.preventDefault();const id=$("#tl-id",lf).value.trim().toUpperCase().replace(/\s+/g,""),em=$("#tl-email",lf).value.trim().toLowerCase();
+    if(!/^[A-Z]{2}-[A-Z0-9]{4}$/.test(id)||!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em)){showLogin("Enter your application ID (like CR-7K2Q) and a valid email.");return}
+    load({id,login:em},"",$(".fsubmit",lf))});
+  const s=ls.get("cef-team");if(s&&s.id&&s.key)load(s);
+}
 /* live countdowns and the sticky Apply button */
 let _cdT=null,_stickyIO=null;
 function enhanceWinter(root){
@@ -553,7 +615,7 @@ function enhance(root){
   markApplied();
   initJoin(root);
   $$("form.cform[data-form=apply]",root).forEach(f=>bindForm(f,{onDone:()=>{const s=f.dataset.slug;if(s)store.push("cef-applied",s)}}));
-  $$("form.cform[data-form=submit]",root).forEach(f=>bindForm(f));
+  initTeam(root);
   enhanceWinter(root);
 }
 /* keeps the email address and external-link labels correct everywhere, from one source */
@@ -591,11 +653,11 @@ function ldFor(tok,m){
   return{"@context":"https://schema.org","@graph":g};
 }
 function seo(tok){
-  const p=D_proj(tok),sp=D_sub(tok),s=SEO[tok]||SEO.home;
-  const title=sp?`Submit your work: ${sp.short} | ${COPY.name}`:p?(WIN(p)?`Problem ${p.no}: ${p.title} | ${COPY.name}`:`${p.title} | ${COPY.name}`):s.title,desc=sp?`Week-5 submissions for ${sp.short}, for accepted teams.`:p?p.desc:s.desc;
+  const p=D_proj(tok),s=SEO[tok]||SEO.home;
+  const title=p?(WIN(p)?`Problem ${p.no}: ${p.title} | ${COPY.name}`:`${p.title} | ${COPY.name}`):s.title,desc=p?p.desc:s.desc;
   const url=SITE+(tok==="notfound"?"/":urlOf(tok));
   /* a page with nothing on it yet ("Coming soon") stays out of search results until it has real content */
-  const empty=tok==="notfound"||!!sp||(tok==="events"&&!EVENTS.length)||(tok==="insights"&&!INSIGHTS.length);
+  const empty=tok==="notfound"||tok==="team"||(tok==="events"&&!EVENTS.length)||(tok==="insights"&&!INSIGHTS.length);
   const m={title,desc,url,robots:empty?"noindex,follow":"index,follow,max-image-preview:large"};
   m.ld=ldFor(tok,m);return m;
 }
@@ -608,7 +670,7 @@ function applyHead(m){
 }
 function publishData(tok){applyHead(seo(tok));app.dataset.route=tok}
 $("#cef-data").textContent=JSON.stringify({site:COPY.fullName,problems:PROBLEMS.map(problemData)});
-window.CEF=Object.freeze({problems:PROBLEMS.map(problemData),contact:CONFIG.contactEmail,routes:[...Object.values(PATHS),...PROBLEMS.map(p=>urlOf("p-"+p.slug)),...PROBLEMS.filter(WIN).map(p=>urlOf("s-"+p.slug))]});
+window.CEF=Object.freeze({problems:PROBLEMS.map(problemData),contact:CONFIG.contactEmail,routes:[...Object.values(PATHS),...PROBLEMS.map(p=>urlOf("p-"+p.slug))]});
 
 /* ═════════ ROUTER · real addresses such as /research/ or /research/problem-name/ (the pages are also pre-built as static HTML) ═════════ */
 const app=$("#main"),nv=$("#nv"),subEl=$("#subnav"),mp=$("#mp"),mb=$("#mb");
@@ -617,12 +679,11 @@ const ABOUT=["about","leadership","mentors"];
 const ORDER=["home","research","events","insights","community","about","leadership","mentors"];
 const TITLES={research:"Research",events:"Events",insights:NAMES.insights,community:"Community",about:"About",leadership:"Leadership",mentors:"Mentors"};
 const D_proj=t=>PROBLEMS.find(p=>"p-"+p.slug===t);
-const D_sub=t=>t.startsWith("s-")&&PROBLEMS.find(p=>WIN(p)&&"s-"+p.slug===t);
-const ord=t=>t.startsWith("p-")||t.startsWith("s-")?1.5:Math.max(0,ORDER.indexOf(t));
-const isRoute=t=>!!P[t]||!!D_proj(t)||!!D_sub(t);
-const cur=(t,p)=>p==="about"?ABOUT.includes(t):(t===p||(p==="research"&&(t.startsWith("p-")||t.startsWith("s-"))));
+const ord=t=>t.startsWith("p-")||t==="team"?1.5:Math.max(0,ORDER.indexOf(t));
+const isRoute=t=>!!P[t]||!!D_proj(t);
+const cur=(t,p)=>p==="about"?ABOUT.includes(t):(t===p||(p==="research"&&(t.startsWith("p-")||t==="team")));
 const navHtml=tok=>NAV.map(n=>`<a href="${urlOf(n[0])}"${tok&&cur(tok,n[0])?' aria-current="page"':""}>${n[1]}</a>`).join("");
-const htmlFor=tok=>{_pi=0;return D_proj(tok)?detail(D_proj(tok)):D_sub(tok)?submitPage(D_sub(tok)):P[tok]()};
+const htmlFor=tok=>{_pi=0;return D_proj(tok)?detail(D_proj(tok)):P[tok]()};
 nv.innerHTML=`<span class="pill"></span>`+navHtml();
 mp.innerHTML=navHtml()+`<a href="/community/">Join</a>`;
 initPills(nv);
@@ -727,7 +788,7 @@ function bindForm(f,{extra={},onDone}={}){
   const visible=fd=>!fd.when||(fd.when[1]==="*"?vals(fd.when[0]).length>0:vals(fd.when[0]).includes(fd.when[1]));
   const sync=()=>{fields.forEach(fd=>{const b=box(fd.n);if(!b)return;const v=visible(fd);b.hidden=!v;$$("input,textarea",b).forEach(i=>i.disabled=!v);
       if(fd.notSame){const same=vals(fd.notSame)[0];$$("input",b).forEach(i=>{const hide=i.value===same;i.closest(".chip").hidden=hide;if(hide)i.checked=false})}});
-    fields.filter(fd=>fd.prompt).forEach(fd=>{const b=box(fd.n);if(!b)return;const pick=vals(fd.prompt.field)[0];const lab=$("label",b);const txt=(pick&&fd.prompt.map[pick])||fd.l;lab.innerHTML=`${txt} ${fd.req?"":'<span class="opt">Optional</span>'}`})};
+    fields.filter(fd=>fd.prompt).forEach(fd=>{const b=box(fd.n);if(!b)return;const pick=vals(fd.prompt.field)[0];const lab=$("label",b);const txt=(pick&&fd.prompt.map[pick])||fd.l;lab.innerHTML=`${txt} ${fd.req?REQ:'<span class="opt">Optional</span>'}`})};
   const setErr=(fd,bad)=>{const b=box(fd.n);if(!b)return;const e=$(".ferr",b);if(e)e.hidden=!bad;$$("input,textarea",b).forEach(i=>{if(fd.t!=="chips"&&fd.t!=="choice")i.setAttribute("aria-invalid",bad?"true":"false")});b.classList.toggle("bad",bad)};
   const people=b=>$$(".prow",b).map(r=>({name:$('[data-k=name]',r).value.trim(),email:$('[data-k=email]',r).value.trim(),org:($('[data-k=org]',r)||{value:""}).value.trim()})).filter(x=>x.name||x.email||x.org);
   const check=fd=>{const b=box(fd.n);if(!b||b.hidden)return true;
@@ -747,7 +808,7 @@ function bindForm(f,{extra={},onDone}={}){
   f.addEventListener("change",e=>{sync();const fd=fields.find(x=>x.n===e.target.name);if(fd&&box(fd.n).classList.contains("bad"))setErr(fd,!check(fd))});
   f.addEventListener("input",e=>{const pb=e.target.closest(".pfield");if(pb&&pb.classList.contains("bad")){const fd=fields.find(x=>x.n===pb.dataset.f);setErr(fd,!check(fd))}const fd=fields.find(x=>x.n===e.target.name);if(fd&&box(fd.n).classList.contains("bad"))setErr(fd,!check(fd))});
   f.addEventListener("focusout",e=>{const fd=fields.find(x=>x.n===e.target.name);if(fd&&["email","url"].includes(fd.t)&&e.target.value)setErr(fd,!check(fd))});
-  const arm=()=>loadTurnstile(()=>tsRender(f));f.addEventListener("focusin",arm,{once:true});f.addEventListener("pointerdown",arm,{once:true});
+  const nots=!!f.dataset.nots;const arm=()=>{if(!nots)loadTurnstile(()=>tsRender(f))};f.addEventListener("focusin",arm,{once:true});f.addEventListener("pointerdown",arm,{once:true});
   f.prefill=q=>{fields.forEach(fd=>{const v=q.get(fd.n);if(v==null)return;
     if(fd.t==="chips"||fd.t==="choice")v.split(",").forEach(x=>{const i=f.querySelector(`[name="${fd.n}"][value="${CSS.escape(x)}"]`);if(i)i.checked=true});
     else{const i=f.querySelector(`[name="${fd.n}"]`);if(i&&fd.t!=="check")i.value=v.slice(0,fd.max||200)}});sync()};
@@ -773,7 +834,7 @@ function bindForm(f,{extra={},onDone}={}){
       if(fd.t==="people")rec[fd.n]=people(b);else if(fd.t==="chips")rec[fd.n]=vals(fd.n);else if(fd.t==="choice")rec[fd.n]=vals(fd.n)[0]||"";else if(fd.t==="check"||fd.t==="agree")rec[fd.n]=$("input",b).checked;else rec[fd.n]=$("input,textarea",b).value.trim()});
     const tsEl=$(".ts",f);
     send.disabled=true;$("span",send).textContent="Sending…";
-    if(CONFIG.turnstileSiteKey){   /* wait briefly for the invisible spam check to finish if someone was very quick */
+    if(CONFIG.turnstileSiteKey&&!nots){   /* wait briefly for the invisible spam check to finish if someone was very quick */
       if(!tsEl.dataset.w){loadTurnstile(()=>tsRender(f))}
       for(let i=0;i<40&&!tsEl.dataset.err&&!(window.turnstile&&tsEl.dataset.w&&turnstile.getResponse(tsEl.dataset.w));i++)await new Promise(r=>setTimeout(r,150));
       if(window.turnstile&&tsEl.dataset.w)rec.ts=turnstile.getResponse(tsEl.dataset.w)||"";
@@ -781,13 +842,13 @@ function bindForm(f,{extra={},onDone}={}){
     try{
       const res=await postForm(rec);
       ls.set(DK,null);clearTimeout(dt);ls.set("cef-me",{...(ls.get("cef-me")||{}),...Object.fromEntries(["name","email","phone","org"].filter(k=>rec[k]).map(k=>[k,rec[k]]))});
+      if(onDone&&onDone(rec,res)===false){send.disabled=false;$("span",send).textContent=F.submit;ls.set(DK,null);return}
       f.hidden=true;const d=f.nextElementSibling;const first=(rec.name||"").split(/\s+/)[0];$(".jdone-t",d).textContent=first?`Thank you, ${first}.`:"Thank you.";
       if(key==="community")$(".jdone-t",d).textContent=first?`You are in, ${first}.`:"You are in.";
-      if(key==="apply"){$(".jdone-t",d).textContent=first?`Application sent, ${first}.`:"Application sent.";const idb=$(".jdone-id",d);if(idb&&res.id){idb.hidden=false;$("b",idb).textContent=res.id}const tm=$(".jdone-team",d);if(tm)tm.hidden=rec.team!=="team"}
+      if(key==="apply"){$(".jdone-t",d).textContent=first?`Application sent, ${first}.`:"Application sent.";const idb=$(".jdone-id",d);if(idb&&res.id){idb.hidden=false;$("b",idb).textContent=res.id}if(res.id&&res.key){ls.set("cef-team",{id:res.id,key:res.key});const go=$(".jdone-go",d);if(go)go.href=`/team/#${res.id}.${res.key}`}}
       d.hidden=false;d.focus({preventScroll:true});
       if(!d.closest("dialog"))scrollTo({top:d.getBoundingClientRect().top+scrollY-130,behavior:reduce?"auto":"smooth"});
       if(!reduce)d.animate([{opacity:0,transform:"translateY(10px)"},{opacity:1,transform:"none"}],{duration:480,easing:EASE});
-      onDone&&onDone(rec);
     }catch(x){
       send.disabled=false;$("span",send).textContent=F.submit;
       if(window.turnstile&&tsEl.dataset.w)turnstile.reset(tsEl.dataset.w);

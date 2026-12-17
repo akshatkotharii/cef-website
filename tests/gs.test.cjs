@@ -31,9 +31,10 @@ function makeSheet(name) {
   };
   return sh;
 }
-const tabs = {}; let mails = [], alerts = [], uiAnswer = "YES", active = null;
+let ctxActive; const tabs = {}, cache = {}; let mails = [], alerts = [], uiAnswer = "YES", active = null;
 const props = { SECRET: "s3cret", NOTIFY_EMAIL: "team@example.com", NOTIFY_SKIP: "Members", AUTO_REPLY: "on", REPLY_TO: "admin@cef.in" };
 const ss = { getSheetByName: n => tabs[n] || null, insertSheet: n => (tabs[n] = makeSheet(n)), getUrl: () => "https://sheet", getSheets: () => Object.values(tabs), setActiveSheet: s => { active = s; } };
+ctxActive = { sheet: null, row: 2, n: 1 };
 const ruleBuilder = () => { const b = { whenTextEqualTo: () => b, setBackground: () => b, setRanges(r) { b.r = r; return b; }, build: () => ({ getRanges: () => b.r }) }; return b; };
 const ctx = {
   JSON, String, Object, Date, Math, Array,
@@ -41,73 +42,113 @@ const ctx = {
   LockService: { getScriptLock: () => ({ waitLock() { }, releaseLock() { } }) },
   SpreadsheetApp: {
     getActiveSpreadsheet: () => ss,
+    getActiveSheet: () => Object.assign(ctxActive.sheet, { getActiveRange: () => ({ getRow: () => ctxActive.row, getNumRows: () => ctxActive.n }) }),
     newDataValidation: () => { const b = { requireValueInList: l => (b.l = l, b), setAllowInvalid: () => b, build: () => ({ list: b.l }) }; return b; },
     newConditionalFormatRule: ruleBuilder,
     getUi: () => ({ alert: (t, m, btn) => { alerts.push(t + (m ? " " + m : "")); return btn ? uiAnswer : undefined; }, ButtonSet: { YES_NO: "yn" }, Button: { YES: "YES" }, createMenu: () => { const m = { addItem: () => m, addSeparator: () => m, addToUi: () => m }; return m; } }),
   },
   MailApp: { sendEmail: o => mails.push(o), getRemainingDailyQuota: () => 100 },
   ContentService: { MimeType: { JSON: "json" }, createTextOutput: s => ({ setMimeType: () => s }) },
-  Utilities: { formatDate: () => "21 Dec" }, Session: { getScriptTimeZone: () => "Asia/Kolkata" },
+  Utilities: { formatDate: () => "21 Dec" },
+  CacheService: { getScriptCache: () => ({ get: k => cache[k] ?? null, put: (k, v) => { cache[k] = v; } }) }, Session: { getScriptTimeZone: () => "Asia/Kolkata" },
 };
 vm.createContext(ctx); vm.runInContext(fs.readFileSync("apps-script/Code.gs", "utf8"), ctx);
 const post = o => JSON.parse(ctx.doPost({ postData: { contents: JSON.stringify(o) } }));
 const H = ["Application ID", "Full name", "Email", "WhatsApp number", "Team name", "Team size", "Teammate 1 name", "Teammate 1 email", "Teammate 2 name", "Teammate 2 email", "Why this problem?", "Confidentiality agreement", "Source"];
-const appRow = (id, name, email, mates = [], extra = {}) => ({
-  secret: "s3cret", action: "row", sheet: "Cool roofs applications", title: "Cool roofs: new application", name, email,
+const KEY = "abcdefghijkmnpqrstu2", KEY2 = "zyxwvutsrqpnmkjihgfe";
+const info = id => ({ id, problem: "Cool roofs", project: "6,000 cool roofs", link: "https://cleanenergyforum.in/team/#" + id + ".k", page: "https://cleanenergyforum.in/research/cool-roofs/", kickoff: "21 December 2026", checkin: "3 January 2027", final: "17 January 2027", review: "18 January 2027", mentor: "Aviruch Bhatia", data: "Private data link before kick-off.", agree: { id: "P01-CONF-v1", title: "Confidentiality agreement", text: "Keep it secret." }, starter: "", site: "https://cleanenergyforum.in", contact: "admin@cleanenergyforum.in" });
+const appRow = (id, name, email, mates = [], key = KEY, welcome = true) => ({
+  secret: "s3cret", action: "row", sheet: "Cool roofs applications", title: "Cool roofs: new application (" + id + ")", name, email,
   headers: H, values: [id, name, email, "+91 9", mates.length ? "Albedo" : "", String(mates.length + 1), mates[0]?.name || "", mates[0]?.email || "", mates[1]?.name || "", mates[1]?.email || "", "=SUM(1)", "Accepted (P01-CONF-v1)", "qr"],
   pairs: [["Application ID", id]],
-  app: { id, problem: "Cool roofs", project: "6,000 cool roofs", teamname: mates.length ? "Albedo" : "", mates, emailCols: ["Email", "Teammate 1 email", "Teammate 2 email"], otherSheets: ["Clean air applications"], agree: { id: "P01-CONF-v1", title: "Confidentiality agreement", text: "Keep it secret." }, page: "https://cleanenergyforum.in/research/cool-roofs/" },
-  ack: { subject: "Got it! " + id, first: name.split(" ")[0], text: "Applied", steps: [], whatsapp: "", site: "https://cleanenergyforum.in", contact: "admin@cleanenergyforum.in", agree: { id: "P01-CONF-v1", title: "Confidentiality agreement", text: "Keep it secret." } },
-  ...extra,
+  app: { id, key, problem: "Cool roofs", project: "6,000 cool roofs", teamname: mates.length ? "Albedo" : "", mates, emailCols: ["Email", "Teammate 1 email", "Teammate 2 email"], otherSheets: ["Clean air applications"], page: "https://cleanenergyforum.in/research/cool-roofs/", welcome, info: info(id) },
 });
 
 // 1. bad secret
 ok(post({ secret: "nope" }).ok === false, "rejects wrong secret");
-// 2. team application
+// 2. team application: accepted at once, everyone welcomed, team inbox told who's on the team
 mails = [];
 let r = post(appRow("CR-AAAA", "Ravi Kumar", "ravi@x.in", [{ name: "Riya", email: "riya@x.in" }, { name: "Dev", email: "dev@x.in" }]));
 const T = tabs["Cool roofs applications"].g, hd = T[0], c = h => hd.indexOf(h);
 ok(r.ok && r.id === "CR-AAAA", "team application saved");
-ok(hd.slice(0, 5).join("|") === "Submitted|Status|Notes|Emails sent|Private data link", "base columns first");
-ok(T[1][c("Status")] === "New" && T[1][c("Why this problem?")] === "'=SUM(1)" && T[1][c("Project page")].endsWith("/cool-roofs/"), "row values, formula guard, project page");
-ok(mails.filter(m => m.subject.startsWith("[CEF")).length === 1, "team alert sent");
-ok(mails.some(m => m.to === "ravi@x.in" && m.htmlBody.includes("Keep it secret.")), "applicant gets ack with agreement copy");
-ok(mails.filter(m => m.subject.startsWith("You’re on a team")).map(m => m.to).sort().join() === "dev@x.in,riya@x.in", "both teammates notified");
-ok(mails.some(m => m.to === "riya@x.in" && m.htmlBody.includes("reply to this email")), "teammate notice lets them opt out");
+ok(hd.slice(0, 8).join("|") === "Submitted|Status|Notes|Emails sent|Private data link|Check-in|Final submission|Team key", "base columns first");
+ok(T[1][c("Status")] === "Accepted" && T[1][c("Team key")] === KEY && T[1][c("Why this problem?")] === "'=SUM(1)" && T[1][c("Project page")].endsWith("/cool-roofs/"), "accepted, key saved, formula guard");
+const alert1 = mails.filter(m => m.subject.startsWith("[CEF"));
+ok(alert1.length === 1 && alert1[0].htmlBody.includes("Riya &lt;riya@x.in&gt;") && alert1[0].htmlBody.includes("Dev &lt;dev@x.in&gt;") && alert1[0].htmlBody.includes("(applied)"), "team inbox alert lists the whole team");
+const wel = mails.filter(m => m.subject.startsWith("You’re in"));
+ok(wel.map(m => m.to).sort().join() === "dev@x.in,ravi@x.in,riya@x.in", "welcome email to all three");
+ok(wel.every(m => m.htmlBody.includes("/team/#CR-AAAA.k") && m.htmlBody.includes("3 January 2027") && m.htmlBody.includes("Keep it secret.")), "welcome has team link, dates, agreement");
+ok(wel.find(m => m.to === "riya@x.in").htmlBody.includes("reply to this email") && !wel.find(m => m.to === "ravi@x.in").htmlBody.includes("take you off"), "teammates can opt out, lead isn't asked");
+ok(String(T[1][c("Emails sent")]).startsWith("welcome"), "welcome logged");
 const sh = tabs["Cool roofs applications"];
-ok(sh.validation && sh.validation.list.join() === "New,Shortlisted,Accepted,Not this time,Withdrawn", "status dropdown");
+ok(sh.validation && sh.validation.list.join() === "New,Accepted,Contacted,Done,Withdrawn", "status dropdown");
 ok(sh.rules.length === 5 && sh.filter && sh.frozen.join() === "1,3", "colours, filter, frozen header");
-// 3. duplicates: teammate applies on their own, and someone applies to both problems
-post(appRow("CR-BBBB", "Riya S", "riya@x.in"));
-ok(String(T[2][c("Notes")]).includes("Same person as CR-AAAA") && String(T[1][c("Notes")]).includes("Same person as CR-BBBB"), "duplicate flagged on both rows");
+// unverified (spam check failed): saved, but nobody emailed except the team inbox
+mails = []; post(appRow("CR-SPAM", "Bot", "bot@x.in", [], "spamspamspamspamspam", false));
+ok(mails.length === 1 && mails[0].subject.startsWith("[CEF") && String(T[2][c("Notes")]).includes("no welcome email"), "unverified: no welcome, noted");
+T[2][c("Status")] = "Withdrawn";
+// 3. duplicates
+post(appRow("CR-BBBB", "Riya S", "riya@x.in", [], KEY2));
+ok(String(T[3][c("Notes")]).includes("Same person as CR-AAAA") && String(T[1][c("Notes")]).includes("Same person as CR-BBBB"), "duplicate flagged on both rows");
 post({ ...appRow("CA-CCCC", "Ravi Kumar", "ravi@x.in"), sheet: "Clean air applications", app: { ...appRow("CA-CCCC", "Ravi Kumar", "ravi@x.in").app, id: "CA-CCCC", otherSheets: ["Cool roofs applications"] } });
 ok(String(tabs["Clean air applications"].g[1][tabs["Clean air applications"].g[0].indexOf("Notes")]).includes("Also applied to Cool roofs as CR-AAAA") && String(T[1][c("Notes")]).includes("Also applied to Clean air as CA-CCCC"), "cross-problem flagged both ways");
-// 4. submissions: only accepted, only listed emails
-const sub = (id, email) => post({ secret: "s3cret", action: "submit", sheet: "Submissions", title: "Cool roofs: new submission", name: "", email, headers: ["Problem", "Application ID", "Code repository link"], values: ["Cool roofs", id, "https://github.com/x/y"], pairs: [], sub: { appid: id, appSheet: "Cool roofs applications", email }, ack: { subject: "Submission received", first: "there", text: "ok", site: "s" } });
-ok(sub("CR-ZZZZ", "ravi@x.in").code === "not_found", "unknown ID refused");
-ok(sub("CR-AAAA", "stranger@x.in").code === "email_mismatch", "email not on the application refused");
-ok(sub("CR-AAAA", "riya@x.in").code === "not_accepted", "not accepted yet refused");
-T[1][c("Status")] = "Accepted";
-ok(sub("CR-AAAA", "riya@x.in").ok === true, "teammate of accepted team can submit");
-sub("CR-AAAA", "ravi@x.in");
-const S = tabs["Submissions"].g, sc = h => S[0].indexOf(h);
-ok(S.length === 3 && S[2][sc("Team")] === "Albedo" && S[2][sc("Lead applicant")] === "Ravi Kumar", "submission row has team and lead");
-ok(String(S[2][sc("Notes")]).includes("Resubmission") && String(S[1][sc("Notes")]).includes("Replaced"), "resubmission marked");
-// 5. CEF menu: acceptance emails
+// 4. team page: sign-in
+const load = o => post({ secret: "s3cret", action: "team_load", sheet: "Cool roofs applications", ...o });
+let L = load({ id: "CR-AAAA", key: KEY });
+ok(L.ok && L.team.lead.email === "ravi@x.in" && L.team.mates.length === 2 && L.team.teamname === "Albedo" && L.team.checkin === null, "load with key");
+ok(load({ id: "CR-AAAA", login: "dev@x.in" }).team.key === KEY, "sign in with ID + teammate email returns the key");
+ok(load({ id: "CR-AAAA", key: KEY2 }).code === "bad_key", "wrong key refused");
+ok(load({ id: "CR-AAAA", login: "stranger@x.in" }).code === "no_match", "email not on the team refused");
+ok(load({ id: "CR-ZZZZ", login: "ravi@x.in" }).code === "no_match", "unknown ID refused");
+ok(load({ id: "CR-SPAM", key: "spamspamspamspamspam" }).code === "withdrawn", "withdrawn team locked out");
+for (let i = 0; i < 8; i++) load({ id: "CR-BBBB", login: "x" + i + "@x.in" });
+ok(load({ id: "CR-BBBB", key: KEY2 }).code === "locked", "8 wrong tries lock the ID for 10 minutes");
+delete cache["fail:CR-BBBB"];
+T[1][c("Private data link")] = "https://drive.example/albedo";
+ok(load({ id: "CR-AAAA", key: KEY }).team.dataLink === "https://drive.example/albedo", "data link shown on the team page");
+// check-in and final submission: one row per team, replaced when sent again
+const form = (action, sheet, heads, vals, key = KEY) => post({ secret: "s3cret", action, id: "CR-AAAA", key, sheet, appSheet: "Cool roofs applications", problem: "Cool roofs", headers: heads, values: vals, pairs: heads.map((h, i) => [h, vals[i]]), title: "Cool roofs: " + action, link: "https://x/team/#CR-AAAA." + KEY });
+ok(form("checkin", "Check-ins", ["Problem", "Application ID", "What have you done so far?", "Timing"], ["Cool roofs", "CR-AAAA", "x", "On time"], KEY2).code === "bad_key", "check-in needs the key");
+mails = []; ok(form("checkin", "Check-ins", ["Problem", "Application ID", "What have you done so far?", "Timing"], ["Cool roofs", "CR-AAAA", "Found roofs", "On time"]).ok, "check-in saved");
+ok(mails.filter(m => m.subject.startsWith("Received")).length === 3 && mails.some(m => m.subject.startsWith("[CEF")), "receipt to all 3 + team inbox");
+form("checkin", "Check-ins", ["Problem", "Application ID", "What have you done so far?", "Timing"], ["Cool roofs", "CR-AAAA", "Found more roofs", "Late"]);
+const CI = tabs["Check-ins"].g, cc = h => CI[0].indexOf(h);
+ok(CI.length === 2 && CI[1][cc("What have you done so far?")] === "Found more roofs" && CI[1][cc("Times sent")] === 2 && CI[1][cc("Team")] === "Albedo" && CI[1][cc("Lead email")] === "ravi@x.in", "check-in replaced, counted, team columns");
+ok(String(T[1][c("Check-in")]).startsWith("Late") && String(T[1][c("Check-in")]).includes("sent 2 times"), "application row shows check-in status");
+L = load({ id: "CR-AAAA", key: KEY }); ok(L.team.checkin && L.team.checkin["What have you done so far?"] === "Found more roofs", "team page sees the latest check-in");
+form("submit", "Submissions", ["Problem", "Application ID", "Link to your code", "Timing"], ["Cool roofs", "CR-AAAA", "https://github.com/x/y", "On time"]);
+ok(tabs.Submissions.g.length === 2 && String(T[1][c("Final submission")]).length > 0, "final submission saved and marked");
+// team changes
+mails = [];
+const upd = (mates, key = KEY, teamname = "Albedo") => post({ secret: "s3cret", action: "team_update", id: "CR-AAAA", key, sheet: "Cool roofs applications", teamname, mates, otherSheets: ["Cool roofs applications", "Clean air applications"], info: info("CR-AAAA") });
+ok(upd([{ name: "Riya", email: "riya@x.in" }, { name: "Asha", email: "asha@x.in" }]).ok, "swap Dev for Asha");
+ok(T[1][c("Teammate 2 email")] === "asha@x.in" && T[1][c("Team size")] === "3", "row updated");
+ok(mails.some(m => m.to === "asha@x.in" && m.subject.startsWith("You’re in")), "new member gets the welcome");
+ok(mails.some(m => m.to === "dev@x.in" && m.subject.startsWith("You’ve been taken off")), "removed member told");
+ok(mails.filter(m => m.subject.startsWith("Your team changed")).map(m => m.to).sort().join() === "ravi@x.in,riya@x.in", "existing members told");
+ok(mails.some(m => m.subject.startsWith("[CEF") && m.htmlBody.includes("Added: Asha") && m.htmlBody.includes("Removed: Dev")), "team inbox told what changed");
+ok(String(T[1][c("Notes")]).includes("Team changed"), "change noted on the row");
+ok(upd([{ name: "R", email: "ravi@x.in" }]).code === "taken", "can't add the lead as a teammate");
+ok(upd([{ name: "Riya", email: "riya@x.in" }, { name: "Someone", email: "ravi@x.in" }]).code === "taken", "lead email refused");
+ok(upd([{ name: "Riya", email: "riya@x.in" }, { name: "Ravi again", email: "ravi@x.in" }]).code === "taken", "still refused");
+post(appRow("CR-DDDD", "Kiran", "kiran@x.in", [], "kirankirankirankiran"));
+ok(upd([{ name: "Kiran", email: "kiran@x.in" }]).code === "taken", "person on another team refused");
+ok(upd([], KEY2).code === "bad_key", "team change needs the key");
+// lost link: emails every team page the address is on; rate limited
+mails = [];
+const link = e => post({ secret: "s3cret", action: "link", email: e, sheets: ["Cool roofs applications", "Clean air applications"], site: "https://cleanenergyforum.in" });
+ok(link("riya@x.in").ok && mails.length === 1 && mails[0].htmlBody.includes("/team/#CR-AAAA." + KEY) && mails[0].htmlBody.includes("/team/#CR-BBBB." + KEY2), "link email lists every team");
+ok(link("riya@x.in").code === "too_many", "second ask within 10 minutes refused");
+mails = []; ok(link("nobody@x.in").ok && mails.length === 0, "unknown email: same answer, no email");
+// 5. CEF menu
 mails = []; alerts = [];
-T[1][c("Private data link")] = "https://drive.example/team-albedo";
-ctx.sendAccepted();
-const acc = mails.find(m => m.subject.startsWith("You’re in"));
-ok(acc && acc.to === "ravi@x.in" && acc.cc === "riya@x.in,dev@x.in", "acceptance to lead, teammates copied");
-ok(acc && acc.htmlBody.includes("drive.example/team-albedo") && acc.htmlBody.includes("/research/cool-roofs/submit/") && acc.htmlBody.includes("21 December 2026"), "acceptance fills data link, submit link and kick-off");
-ok(String(T[1][c("Emails sent")]).startsWith("acceptance"), "row marked as emailed");
-mails = []; ctx.sendAccepted();
-ok(mails.length === 0 && alerts.some(a => a.startsWith("Nobody to email")), "never sends twice");
-T[2][c("Status")] = "Not this time"; mails = []; ctx.sendDeclined();
-ok(mails.length === 1 && mails[0].to === "riya@x.in" && mails[0].subject.includes("About your application"), "not-this-time email");
-uiAnswer = "NO"; mails = []; ctx.sendReminders();
-ok(mails.length === 0, "cancel sends nothing"); uiAnswer = "YES"; ctx.sendReminders();
-ok(mails.length === 1 && mails[0].subject.startsWith("One week to go"), "week-4 reminder");
+ctx.sendCheckinReminders();
+ok(!mails.some(m => m.subject.includes("CR-AAAA")) && mails.some(m => m.to === "kiran@x.in" && m.htmlBody.includes("/team/#CR-DDDD.kirankirankirankiran")), "check-in reminder skips teams that checked in");
+mails = []; ctx.sendCheckinReminders(); ok(mails.length === 0 && alerts.some(a => a.startsWith("Nobody to email")), "never sends twice");
+uiAnswer = "NO"; mails = []; ctx.sendReminders(); ok(mails.length === 0, "cancel sends nothing"); uiAnswer = "YES";
+ctx.sendReminders(); ok(mails.length > 0 && mails.every(m => m.subject.startsWith("One week to go")) && !mails.some(m => m.subject.includes("CR-AAAA")) && mails.find(m => m.subject.includes("CR-")).htmlBody.includes("private repository") && !mails.find(m => m.subject.includes("CA-")).htmlBody.includes("private repository"), "week 4 reminder skips teams that handed in");
+mails = []; ctxActive = { sheet: sh, row: 2, n: 1 }; ctx.resendSelected();
+ok(mails.length === 3 && mails.every(m => m.htmlBody.includes("/team/#CR-AAAA." + KEY)), "resend welcome to the selected row");
 // 6. other forms still work (community tab, alert skipped by NOTIFY_SKIP)
 mails = [];
 post({ secret: "s3cret", sheet: "Members", title: "Join", name: "Asha", email: "asha@x.in", headers: ["Full name"], values: ["Asha"], pairs: [], ack: { subject: "Welcome", first: "Asha", text: "Hi", site: "s" } });

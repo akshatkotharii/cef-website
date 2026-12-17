@@ -4,23 +4,31 @@
    Tabs it creates by itself:
      Members, Mentors, Partners, Supporters           sign-ups from the Join page
      Cool roofs applications, Clean air applications   one per research problem (one row per application)
-     Submissions                                       week-5 submissions, checked against accepted applications
+     Check-ins, Submissions                            sent from each team's private team page (one row per team)
      Email templates, Settings                         the wording and dates used by the CEF menu
+
+   Everyone who applies is accepted. Each member gets a welcome email straight away with the private
+   link to the team's page (application ID + a secret "Team key", saved in the application row).
+   To take a team out, set its Status to Withdrawn: its team page then stops working.
+   To share Problem 01 data with a team, paste the link into its "Private data link" cell:
+   it shows up on the team page.
 
    Script properties (Project Settings > Script properties):
      SECRET        the same text as SHEET_SECRET in Cloudflare            (required)
      NOTIFY_EMAIL  where alerts go; several: separate with commas        (optional)
      NOTIFY_SKIP   tabs that should not send alerts, e.g. "Members"      (optional)
-     AUTO_REPLY    "on" sends each person a confirmation email           (optional)
+     AUTO_REPLY    "on" sends Join-page sign-ups a confirmation email    (optional; research welcome emails always go)
      REPLY_TO      where people's replies go, e.g. admin@cleanenergyforum.in
 
    After pasting a new version: Deploy > Manage deployments > pencil > Version: New version > Deploy.
    That keeps the same web-app address, so Cloudflare needs no change. */
 
-var STATUS = ["New", "Shortlisted", "Accepted", "Not this time", "Withdrawn"];
-var STATUS_COLOURS = { "New": "#E8F0FE", "Shortlisted": "#FEF7E0", "Accepted": "#E6F4EA", "Not this time": "#F1F3F4", "Withdrawn": "#FCE8E6" };
+var STATUS = ["New", "Accepted", "Contacted", "Done", "Withdrawn"];
+var STATUS_COLOURS = { "New": "#E8F0FE", "Accepted": "#E6F4EA", "Contacted": "#FEF7E0", "Done": "#F1F3F4", "Withdrawn": "#FCE8E6" };
+var APP_BASE = ["Submitted", "Status", "Notes", "Emails sent", "Private data link", "Check-in", "Final submission", "Team key"];
+var EMAIL_COLS = ["Email", "Teammate 1 email", "Teammate 2 email"];
 var GREEN = "#13623C";
-var LONG = /why|something|note|agreement|teammate|link|about|details|problem or idea|anything|write-up|repository|video/i;
+var LONG = /why|something|note|agreement|link|about|details|problem or idea|anything|done so far|next|stuck/i;
 
 function out(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 /* stops a value like =HYPERLINK(...) running as a formula */
@@ -34,16 +42,21 @@ function doPost(e) {
   var d;
   try { d = JSON.parse(e.postData.contents); } catch (err) { return out({ ok: false, error: "bad json" }); }
   if (!d || !prop("SECRET") || d.secret !== prop("SECRET")) return out({ ok: false, error: "unauthorised" });
-  if (d.action === "submit") return out(handleSubmit(d));
-  return out(handleRow(d));
+  try {
+    if (d.action === "team_load") return out(teamLoad(d));
+    if (d.action === "team_update") return out(teamUpdate(d));
+    if (d.action === "checkin" || d.action === "submit") return out(teamForm(d));
+    if (d.action === "link") return out(sendLinks(d));
+    return out(handleRow(d));
+  } catch (err) { return out({ ok: false, error: String(err) }); }
 }
-function doGet() { return out({ ok: true, service: "Clean Energy Forum forms", version: 3 }); }
+function doGet() { return out({ ok: true, service: "Clean Energy Forum forms", version: 4 }); }
 
 function getTab(ss, name) {
   var sh = ss.getSheetByName(name), isNew = !sh;
   if (!sh) {
     sh = ss.insertSheet(String(name).slice(0, 90));
-    var base = isAppTab(name) ? ["Submitted", "Status", "Notes", "Emails sent", "Private data link"] : ["Submitted", "Status", "Notes"];
+    var base = isAppTab(name) ? APP_BASE : /^(Check-ins|Submissions)$/.test(name) ? ["Submitted", "Times sent", "Notes"] : ["Submitted", "Status", "Notes"];
     sh.getRange(1, 1, 1, base.length).setValues([base]);
   }
   return { sh: sh, isNew: isNew };
@@ -60,13 +73,15 @@ function ensureHeaders(sh, heads) {
   return { have: have, added: added };
 }
 function col(have, name) { return have.indexOf(name) + 1; }
+function first(n) { return String(n || "").split(/\s+/)[0] || "there"; }
 
 /* find rows in a tab whose email columns contain any of the emails; returns [{row, id, email}] */
-function findEmails(sh, cols, emails) {
+function findEmails(sh, cols, emails, skipRow) {
   if (!sh || sh.getLastRow() < 2) return [];
   var have = headersOf(sh), data = sh.getRange(2, 1, sh.getLastRow() - 1, have.length).getValues(), hits = [];
-  var idc = have.indexOf("Application ID");
+  var idc = have.indexOf("Application ID"), stc = have.indexOf("Status");
   data.forEach(function (r, i) {
+    if (i + 2 === skipRow || (stc >= 0 && r[stc] === "Withdrawn")) return;
     cols.forEach(function (c) {
       var k = have.indexOf(c); if (k < 0) return;
       var v = String(r[k]).toLowerCase().trim();
@@ -80,85 +95,198 @@ function addNote(sh, row, note) {
   var cell = sh.getRange(row, c), cur = String(cell.getValue());
   if (cur.indexOf(note) < 0) cell.setValue(cur ? cur + "; " + note : note);
 }
+function stamp() { return Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "d MMM, HH:mm"); }
+function logEmail(sh, row, label) {
+  var c = col(headersOf(sh), "Emails sent"); if (!c) return;
+  var cell = sh.getRange(row, c), cur = String(cell.getValue());
+  cell.setValue((cur ? cur + "; " : "") + label + " " + stamp());
+}
 
 function handleRow(d) {
-  var ss = SpreadsheetApp.getActiveSpreadsheet(), heads = d.headers || [], vals = d.values || [], app = d.app || null, notes = [];
+  var ss = SpreadsheetApp.getActiveSpreadsheet(), heads = d.headers || [], vals = d.values || [], app = d.app || null, notes = [], rowNo = 0, sh;
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
-    var t = getTab(ss, String(d.sheet || "Other")), sh = t.sh;
-    var extra = app ? ["Project page"] : [];
+    var t = getTab(ss, String(d.sheet || "Other")); sh = t.sh;
+    var extra = app ? ["Team key", "Project page"] : [];
     var eh = ensureHeaders(sh, heads.concat(extra));
     if (app) {
       /* the same person applying twice, or already in someone else's team, or applying to both problems */
       var emails = [d.email].concat((app.mates || []).map(function (m) { return m.email; }));
-      findEmails(sh, app.emailCols, emails).forEach(function (h) {
+      findEmails(sh, EMAIL_COLS, emails).forEach(function (h) {
         notes.push("Same person as " + h.id + " (" + h.email + ")"); addNote(sh, h.row, "Same person as " + app.id + " (" + h.email + ")");
       });
       (app.otherSheets || []).forEach(function (o) {
         var osh = ss.getSheetByName(o);
-        findEmails(osh, app.emailCols, emails).forEach(function (h) {
+        findEmails(osh, EMAIL_COLS, emails).forEach(function (h) {
           notes.push("Also applied to " + o.replace(/ applications$/, "") + " as " + h.id); addNote(osh, h.row, "Also applied to " + String(d.sheet).replace(/ applications$/, "") + " as " + app.id);
         });
       });
+      if (!app.welcome) notes.push("Spam check failed: no welcome email sent. Check it, then use CEF > Resend team page link");
     }
     var have = eh.have, row = have.map(function (h) {
       if (h === "Submitted") return new Date();
-      if (h === "Status") return "New";
+      if (h === "Status") return app ? "Accepted" : "New";
       if (h === "Notes") return notes.join("; ");
       if (h === "Project page" && app) return app.page;
+      if (h === "Team key" && app) return app.key;
       var i = heads.indexOf(h); return i < 0 ? "" : safe(vals[i]);
     });
-    sh.appendRow(row);
+    sh.appendRow(row); rowNo = sh.getLastRow();
     if (t.isNew || eh.added) formatTab(sh);
   } finally { lock.releaseLock(); }
 
-  alertTeam(ss, d, notes);
-  if (prop("AUTO_REPLY") === "on" && d.ack) {
-    sendAck(d.email, d.ack);
-    if (app && app.mates && app.mates.length) app.mates.forEach(function (m) { sendTeammateNotice(m, d, app); });
+  if (app) {
+    var team = { lead: { name: d.name, email: d.email }, mates: app.mates || [], teamname: app.teamname };
+    var pairs = (d.pairs || []).concat([["Team", teamLines(team)]]);
+    alertTeam(ss, { sheet: d.sheet, title: d.title, name: d.name, email: d.email, pairs: pairs }, notes);
+    if (app.welcome) { welcomeAll(team, app.info, null); logEmail(sh, rowNo, "welcome"); }
+  } else {
+    alertTeam(ss, d, notes);
+    if (prop("AUTO_REPLY") === "on" && d.ack) sendAck(d.email, d.ack);
   }
   return { ok: true, id: app ? app.id : "" };
 }
 
-/* week-5 submissions: only from an accepted application, and only from an email on that application */
-function handleSubmit(d) {
-  var ss = SpreadsheetApp.getActiveSpreadsheet(), s = d.sub || {};
-  var app = ss.getSheetByName(s.appSheet);
-  if (!app || app.getLastRow() < 2) return { ok: false, code: "not_found" };
-  var have = headersOf(app), data = app.getRange(2, 1, app.getLastRow() - 1, have.length).getValues();
-  var idc = have.indexOf("Application ID"), found = null;
-  data.forEach(function (r) { if (String(r[idc]).toUpperCase() === s.appid) found = r; });
-  if (!found) return { ok: false, code: "not_found" };
-  var emails = ["Email", "Teammate 1 email", "Teammate 2 email"].map(function (c) { var k = have.indexOf(c); return k < 0 ? "" : String(found[k]).toLowerCase().trim(); });
-  if (emails.indexOf(String(s.email).toLowerCase()) < 0) return { ok: false, code: "email_mismatch" };
-  if (String(found[have.indexOf("Status")]) !== "Accepted") return { ok: false, code: "not_accepted" };
-  var team = String(found[have.indexOf("Team name")] || ""), lead = String(found[have.indexOf("Full name")] || "");
-  var lock = LockService.getScriptLock(); lock.waitLock(20000);
-  try {
-    var t = getTab(ss, "Submissions"), sh = t.sh;
-    var heads = (d.headers || []).concat(["Team", "Lead applicant"]), vals = (d.values || []).concat([team, lead]);
-    var prior = findSubmission(sh, s.appid);
-    var eh = ensureHeaders(sh, heads);
-    var row = eh.have.map(function (h) {
-      if (h === "Submitted") return new Date();
-      if (h === "Status") return "New";
-      if (h === "Notes") return prior ? "Resubmission: replaces the earlier one" : "";
-      var i = heads.indexOf(h); return i < 0 ? "" : safe(vals[i]);
-    });
-    sh.appendRow(row);
-    if (prior) addNote(sh, prior, "Replaced by a later submission");
-    if (t.isNew || eh.added) formatTab(sh);
-  } finally { lock.releaseLock(); }
-  alertTeam(ss, d, []);
-  if (prop("AUTO_REPLY") === "on" && d.ack) sendAck(d.email, d.ack);
-  return { ok: true };
+/* ───────────── team pages ───────────── */
+/* finds the application row for an ID; returns null or {sh, row, have, r, g} */
+function findApp(ss, sheet, id) {
+  var sh = ss.getSheetByName(sheet); if (!sh || sh.getLastRow() < 2) return null;
+  var have = headersOf(sh), data = sh.getRange(2, 1, sh.getLastRow() - 1, have.length).getValues(), k = have.indexOf("Application ID");
+  for (var i = 0; i < data.length; i++) if (String(data[i][k]).toUpperCase() === id) {
+    var r = data[i];
+    return { sh: sh, row: i + 2, have: have, r: r, g: function (h) { var x = have.indexOf(h); return x < 0 ? "" : String(r[x] == null ? "" : r[x]).trim(); } };
+  }
+  return null;
 }
-function findSubmission(sh, id) {
+function teamOf(a) {
+  var mates = [];
+  for (var i = 1; i <= 2; i++) if (a.g("Teammate " + i + " email")) mates.push({ name: a.g("Teammate " + i + " name"), email: a.g("Teammate " + i + " email").toLowerCase() });
+  return { lead: { name: a.g("Full name"), email: a.g("Email").toLowerCase() }, mates: mates, teamname: a.g("Team name") };
+}
+function teamLines(t) {
+  return [t.lead.name + " <" + t.lead.email + "> (applied)"].concat(t.mates.map(function (m) { return m.name + " <" + m.email + ">"; })).join("\n");
+}
+function same(a, b) { /* compares secrets without stopping at the first wrong character */
+  a = String(a); b = String(b); if (!a || a.length !== b.length) return false;
+  var x = 0; for (var i = 0; i < a.length; i++) x |= a.charCodeAt(i) ^ b.charCodeAt(i); return x === 0;
+}
+/* checks the key (or, to open the page, a member's email); too many wrong tries on one ID locks it for 10 minutes */
+function auth(d, allowLogin) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet(), cache = CacheService.getScriptCache(), ck = "fail:" + d.id;
+  var fails = Number(cache.get(ck) || 0);
+  if (fails >= 8) return { err: { ok: false, code: "locked" } };
+  var a = findApp(ss, d.appSheet || d.sheet, d.id), ok = false;
+  if (a) {
+    if (d.key) ok = same(d.key, a.g("Team key"));
+    else if (allowLogin && d.login) { var t = teamOf(a); ok = [t.lead.email].concat(t.mates.map(function (m) { return m.email; })).indexOf(d.login) >= 0; }
+  }
+  if (!ok) { cache.put(ck, String(fails + 1), 600); return { err: { ok: false, code: d.login ? "no_match" : "bad_key" } }; }
+  if (a.g("Status") === "Withdrawn") return { err: { ok: false, code: "withdrawn" } };
+  return { ss: ss, a: a };
+}
+function latest(ss, tab, id) {
+  var sh = ss.getSheetByName(tab); if (!sh) return null;
+  var row = findRowById(sh, id); if (!row) return null;
+  var have = headersOf(sh), r = sh.getRange(row, 1, 1, have.length).getValues()[0], o = {};
+  have.forEach(function (h, i) { o[h] = r[i] instanceof Date ? Utilities.formatDate(r[i], "Asia/Kolkata", "d MMM yyyy, h:mm a") : String(r[i]); });
+  return o;
+}
+function findRowById(sh, id) {
   if (sh.getLastRow() < 2) return 0;
   var have = headersOf(sh), k = have.indexOf("Application ID"); if (k < 0) return 0;
   var v = sh.getRange(2, k + 1, sh.getLastRow() - 1, 1).getValues(), last = 0;
   v.forEach(function (r, i) { if (String(r[0]).toUpperCase() === id) last = i + 2; });
   return last;
+}
+function teamLoad(d) {
+  var x = auth(d, true); if (x.err) return x.err;
+  var a = x.a, t = teamOf(a), set = settings();
+  return { ok: true, team: {
+    id: d.id, key: a.g("Team key"), teamname: t.teamname, lead: t.lead, mates: t.mates,
+    dataLink: a.g("Private data link"), whatsapp: set["WhatsApp group link"] || "",
+    checkin: latest(x.ss, "Check-ins", d.id), submission: latest(x.ss, "Submissions", d.id) } };
+}
+
+function teamUpdate(d) {
+  var x = auth(d, false); if (x.err) return x.err;
+  var ss = x.ss, a = x.a, before = teamOf(a), mates = d.mates || [];
+  var emails = mates.map(function (m) { return m.email; });
+  if (emails.indexOf(before.lead.email) >= 0) return { ok: false, code: "taken" };
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    /* a new member can't already be on another team, in this problem or the other */
+    var fresh = emails.filter(function (e) { return before.mates.map(function (m) { return m.email; }).indexOf(e) < 0; });
+    var clash = findEmails(a.sh, EMAIL_COLS, fresh, a.row).length;
+    (d.otherSheets || []).forEach(function (o) { var osh = ss.getSheetByName(o); if (osh && o !== d.sheet) clash += findEmails(osh, EMAIL_COLS, fresh).length; });
+    if (clash) return { ok: false, code: "taken" };
+    var eh = ensureHeaders(a.sh, ["Team name", "Team size", "Teammate 1 name", "Teammate 1 email", "Teammate 2 name", "Teammate 2 email"]);
+    var put = function (h, v) { a.sh.getRange(a.row, col(eh.have, h)).setValue(safe(v)); };
+    put("Team name", d.teamname || ""); put("Team size", String(mates.length + 1));
+    for (var i = 0; i < 2; i++) { put("Teammate " + (i + 1) + " name", mates[i] ? mates[i].name : ""); put("Teammate " + (i + 1) + " email", mates[i] ? mates[i].email : ""); }
+  } finally { lock.releaseLock(); }
+  var after = { lead: before.lead, mates: mates, teamname: d.teamname || "" };
+  var was = before.mates.map(function (m) { return m.email; });
+  var added = mates.filter(function (m) { return was.indexOf(m.email) < 0; });
+  var removed = before.mates.filter(function (m) { return emails.indexOf(m.email) < 0; });
+  var kept = [before.lead].concat(mates.filter(function (m) { return was.indexOf(m.email) >= 0; }));
+  var summary = (added.length ? "Added: " + added.map(function (m) { return m.name; }).join(", ") + ". " : "") + (removed.length ? "Removed: " + removed.map(function (m) { return m.name; }).join(", ") + ". " : "") + (before.teamname !== after.teamname ? "Team name: " + (after.teamname || "none") + "." : "");
+  addNote(a.sh, a.row, "Team changed " + stamp() + ": " + (summary.trim() || "no change"));
+  if (added.length) welcomeAll(after, d.info, added);
+  removed.forEach(function (m) { sendMail(m.email, "You’ve been taken off a team for " + d.info.problem + " (" + d.id + ")", "<p>Hi " + esc(first(m.name)) + ",</p><p>Your team for <b>" + esc(d.info.problem) + "</b> has changed, and you’re no longer on it. The team page link you had won’t show you the team any more.</p><p>If that’s a mistake, talk to " + esc(before.lead.name) + " or reply to this email. You’re welcome to apply again on your own while applications are open.</p>", d.info.site); });
+  if (summary) kept.forEach(function (m) { sendMail(m.email, "Your team changed: " + d.info.problem + " (" + d.id + ")", "<p>Hi " + esc(first(m.name)) + ",</p><p>Your team for <b>" + esc(d.info.problem) + "</b> was just changed on the team page. " + esc(summary) + "</p><p><b>Your team now</b><br>" + esc(teamLines(after)).replace(/\n/g, "<br>") + "</p>" + button(d.info.link, "Open your team page") + "<p>If you didn’t expect this, reply to this email.</p>", d.info.site); });
+  logEmail(a.sh, a.row, "team change");
+  alertTeam(ss, { sheet: d.sheet, title: d.info.problem + ": team changed (" + d.id + ")", name: before.lead.name, email: before.lead.email, pairs: [["Application ID", d.id], ["Change", summary || "no change"], ["Team now", teamLines(after)]] }, []);
+  return { ok: true };
+}
+
+/* week 2 check-in and final submission: one row per team, replaced if they send again */
+function teamForm(d) {
+  var x = auth(d, false); if (x.err) return x.err;
+  var ss = x.ss, a = x.a, t = teamOf(a), heads = (d.headers || []).concat(["Team", "Lead applicant", "Lead email"]), vals = (d.values || []).concat([t.teamname, t.lead.name, t.lead.email]);
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var tt = getTab(ss, d.sheet), sh = tt.sh, eh = ensureHeaders(sh, heads), have = eh.have, prior = findRowById(sh, d.id);
+    var times = prior ? Number(sh.getRange(prior, col(have, "Times sent")).getValue() || 1) + 1 : 1;
+    var row = have.map(function (h) {
+      if (h === "Submitted") return new Date();
+      if (h === "Times sent") return times;
+      if (h === "Notes") return prior ? String(sh.getRange(prior, col(have, "Notes")).getValue()) : "";
+      var i = heads.indexOf(h); return i < 0 ? "" : safe(vals[i]);
+    });
+    if (prior) sh.getRange(prior, 1, 1, have.length).setValues([row]); else sh.appendRow(row);
+    if (tt.isNew || eh.added) formatTab(sh);
+    var c = col(a.have, d.action === "checkin" ? "Check-in" : "Final submission");
+    if (c) a.sh.getRange(a.row, c).setValue((d.values[d.values.length - 1] === "Late" ? "Late, " : "") + stamp() + (times > 1 ? " (sent " + times + " times)" : ""));
+  } finally { lock.releaseLock(); }
+  var label = d.action === "checkin" ? "week 2 check-in" : "final submission";
+  alertTeam(ss, { sheet: d.sheet, title: d.title, name: t.lead.name, email: t.lead.email, pairs: (d.pairs || []).concat([["Team", teamLines(t)]]) }, times > 1 ? ["Sent again: replaces the earlier one"] : []);
+  [t.lead].concat(t.mates).forEach(function (m) {
+    sendMail(m.email, "Received: your " + label + " for " + d.problem + " (" + d.id + ")", "<p>Hi " + esc(first(m.name)) + ",</p><p>We’ve got your team’s " + label + (times > 1 ? ". It replaces the one sent earlier" : "") + ". Here’s a copy:</p>" + table(d.pairs) + button(d.link, "Open your team page"), "");
+  });
+  return { ok: true };
+}
+
+/* "email me my link": answers the same way whether or not the email is on an application */
+function sendLinks(d) {
+  var cache = CacheService.getScriptCache(), ck = "link:" + d.email;
+  if (cache.get(ck)) return { ok: false, code: "too_many" };
+  cache.put(ck, "1", 600);
+  var ss = SpreadsheetApp.getActiveSpreadsheet(), found = [];
+  (d.sheets || []).forEach(function (s) {
+    var sh = ss.getSheetByName(s); if (!sh) return;
+    findEmails(sh, EMAIL_COLS, [d.email]).forEach(function (h) {
+      var a = findApp(ss, s, String(h.id).toUpperCase()); if (!a || !a.g("Team key")) return;
+      found.push({ problem: s.replace(/ applications$/, ""), id: a.g("Application ID"), link: d.site + "/team/#" + a.g("Application ID") + "." + a.g("Team key"), name: email2name(a, d.email) });
+    });
+  });
+  if (found.length) sendMail(d.email, "Your team page link", "<p>Hi " + esc(first(found[0].name)) + ",</p><p>Here’s the link to your team page. Keep it to your team.</p>" +
+    found.map(function (f) { return "<p><b>" + esc(f.problem) + "</b> (" + esc(f.id) + ")</p>" + button(f.link, "Open your team page"); }).join("") +
+    "<p>You can also sign in on the team page with your application ID and this email.</p>", d.site);
+  return { ok: true };
+}
+function email2name(a, email) {
+  var t = teamOf(a); if (t.lead.email === email) return t.lead.name;
+  var m = t.mates.filter(function (x) { return x.email === email; })[0]; return m ? m.name : "";
 }
 
 /* ───────────── emails sent automatically ───────────── */
@@ -169,48 +297,63 @@ function alertTeam(ss, d, notes) {
   var pairs = (d.pairs || []).concat(notes.length ? [["Notes", notes.join("; ")]] : []);
   try {
     MailApp.sendEmail({
-      to: to, replyTo: d.email, subject: "[CEF " + tab + "] " + d.name,
+      to: to, replyTo: d.email, subject: "[CEF " + tab + "] " + d.title.replace(/^[^:]*: /, "") + ": " + d.name,
       htmlBody: '<div style="font-family:Arial,sans-serif;font-size:14px;color:#222;max-width:640px">' +
-        '<p style="font-size:16px;margin:0 0 12px"><b>' + esc(d.title) + ": " + esc(d.name) + "</b></p>" +
-        '<table cellpadding="6" style="border-collapse:collapse;width:100%">' + pairs.map(function (x) {
-          return '<tr><td style="color:#666;vertical-align:top;width:34%;border-top:1px solid #eee">' + esc(x[0]) + '</td><td style="white-space:pre-wrap;border-top:1px solid #eee">' + esc(x[1]) + "</td></tr>";
-        }).join("") + "</table>" +
+        '<p style="font-size:16px;margin:0 0 12px"><b>' + esc(d.title) + ": " + esc(d.name) + "</b></p>" + table(pairs) +
         '<p style="color:#666;margin-top:16px">Reply to this email to answer ' + esc(d.name) + ' directly. <a href="' + esc(ss.getUrl()) + '">Open the sheet</a></p></div>'
     });
   } catch (err) { }
 }
+function table(pairs) {
+  return '<table cellpadding="6" style="border-collapse:collapse;width:100%">' + (pairs || []).map(function (x) {
+    return '<tr><td style="color:#666;vertical-align:top;width:34%;border-top:1px solid #eee">' + esc(x[0]) + '</td><td style="white-space:pre-wrap;border-top:1px solid #eee">' + esc(x[1]) + "</td></tr>";
+  }).join("") + "</table>";
+}
+function button(href, label) {
+  return '<p style="margin:20px 0"><a href="' + esc(href) + '" style="background:' + GREEN + ';color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:bold;display:inline-block">' + esc(label) + "</a></p>";
+}
 function wrap(inner, site) {
+  site = site || "https://cleanenergyforum.in";
   return '<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#222;max-width:560px">' + inner +
-    '<p style="margin-top:22px">Clean Energy Forum<br><a href="' + esc(site) + '" style="color:' + GREEN + '">' + esc(String(site || "").replace(/^https?:\/\//, "")) + "</a></p></div>";
+    '<p style="margin-top:22px">Clean Energy Forum<br><a href="' + esc(site) + '" style="color:' + GREEN + '">' + esc(String(site).replace(/^https?:\/\//, "")) + "</a></p></div>";
+}
+function sendMail(to, subject, inner, site) {
+  try { MailApp.sendEmail({ to: to, name: "Clean Energy Forum", replyTo: prop("REPLY_TO") || "", subject: subject, htmlBody: wrap(inner, site) }); return true; }
+  catch (err) { return false; }
 }
 function agreementBlock(a) {
   return a ? '<div style="margin:18px 0;padding:14px 16px;border-left:4px solid ' + GREEN + ';background:#F1F0EC"><b>' + esc(a.title) + " (" + esc(a.id) + ")</b><br>" + esc(a.text) + "</div>" : "";
 }
+/* the welcome email: to everyone on the team, or only to "only" (new members added later) */
+function welcomeAll(team, info, only) {
+  var set = settings(), wa = set["WhatsApp group link"] || "";
+  var people = only || [team.lead].concat(team.mates);
+  people.forEach(function (m) {
+    var isLead = m.email === team.lead.email;
+    var inner = "<p>Hi " + esc(first(m.name)) + ",</p>" +
+      "<p>You’re in! " + (isLead ? "You’ve" : esc(team.lead.name) + " has") + " signed up " + (isLead && !team.mates.length ? "" : (team.teamname ? "team <b>" + esc(team.teamname) + "</b> " : "your team ")) +
+      "for <b>" + esc(info.problem) + "</b>: " + esc(info.project) + "</p>" +
+      "<p>Your application ID is <b>" + esc(info.id) + "</b>.</p>" +
+      "<p>Your team page is where you see your team, change teammates, do the week 2 check-in and hand in your final work. It’s private to your team, so don’t share the link.</p>" +
+      button(info.link, "Open your team page") +
+      (team.mates.length ? "<p><b>Your team</b><br>" + esc(teamLines(team)).replace(/\n/g, "<br>") + "</p>" : "") +
+      "<p><b>Dates</b><br>Kick-off: " + esc(info.kickoff) + "<br>Week 2 check-in due: " + esc(info.checkin) + "<br>Final submission due: " + esc(info.final) + "<br>Review: week of " + esc(info.review) + "</p>" +
+      (info.mentor ? "<p>Your mentor is " + esc(info.mentor) + ".</p>" : "") +
+      (info.data ? "<p>" + esc(info.data) + "</p>" : "") +
+      (wa ? '<p><a href="' + esc(wa) + '" style="color:' + GREEN + ';font-weight:bold">Join the participants’ WhatsApp group</a></p>' : "<p>We’ll send the participants’ WhatsApp group link before kick-off.</p>") +
+      (info.starter ? '<p>To get ready: <a href="' + esc(info.starter) + '" style="color:' + GREEN + '">a short starter</a>.</p>' : "") +
+      (isLead ? "<p>For your records, this is what you agreed to:</p>" : "<p>" + esc(team.lead.name) + " confirmed that you’ve read the rules and agree to them. Please read them now:</p>") +
+      agreementBlock(info.agree) +
+      '<p>Full rules and FAQs: <a href="' + esc(info.page) + '" style="color:' + GREEN + '">' + esc(info.page) + "</a></p>" +
+      (isLead ? "" : "<p><b>If you didn’t agree to join, or you don’t agree with these rules, reply to this email</b> and we’ll take you off the team.</p>");
+    sendMail(m.email, "You’re in: " + info.problem + " (" + info.id + ")", inner, info.site);
+  });
+}
 function sendAck(to, a) {
   var steps = a.steps || [];
-  try {
-    MailApp.sendEmail({
-      to: to, name: "Clean Energy Forum", replyTo: prop("REPLY_TO") || a.contact || "", subject: a.subject,
-      htmlBody: wrap("<p>Hi " + esc(a.first) + ",</p><p>" + esc(a.text) + "</p>" +
-        (a.agree ? "<p>For your records, this is what you agreed to:</p>" + agreementBlock(a.agree) : "") +
-        (a.starter ? '<p>While you wait: <a href="' + esc(a.starter) + '" style="color:' + GREEN + '">a short starter</a>.</p>' : "") +
-        (steps.length ? "<p><b>What happens next</b></p><ol>" + steps.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ol>" : "") +
-        (a.whatsapp ? '<p><a href="' + esc(a.whatsapp) + '" style="color:' + GREEN + ';font-weight:bold">Join our WhatsApp community</a></p>' : ""), a.site)
-    });
-  } catch (err) { /* the row is saved; a failed confirmation must not fail the form */ }
-}
-/* each teammate hears about it directly, with the rules, so nobody is in a team or an agreement without knowing */
-function sendTeammateNotice(m, d, app) {
-  try {
-    MailApp.sendEmail({
-      to: m.email, name: "Clean Energy Forum", replyTo: prop("REPLY_TO") || "", subject: "You’re on a team for " + app.problem + " (" + app.id + ")",
-      htmlBody: wrap("<p>Hi " + esc(String(m.name).split(/\s+/)[0]) + ",</p><p>" + esc(d.name) + " has applied for <b>" + esc(app.problem) + "</b>" +
-        (app.teamname ? " as team <b>" + esc(app.teamname) + "</b>" : "") + " and added you as a teammate. Your team’s application ID is <b>" + esc(app.id) + "</b>.</p>" +
-        "<p>" + esc(d.name) + " confirmed that you have read the rules and agree to them on your behalf. Please read them now:</p>" + agreementBlock(app.agree) +
-        '<p>Full rules: <a href="' + esc(app.page) + '#rules" style="color:' + GREEN + '">' + esc(app.page) + "</a></p>" +
-        "<p><b>If you did not agree to join, or you don’t agree with these rules, reply to this email</b> and we’ll take you off the team.</p>", (d.ack && d.ack.site) || "")
-    });
-  } catch (err) { }
+  sendMail(to, a.subject, "<p>Hi " + esc(a.first) + ",</p><p>" + esc(a.text) + "</p>" +
+    (steps.length ? "<p><b>What happens next</b></p><ol>" + steps.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ol>" : "") +
+    (a.whatsapp ? '<p><a href="' + esc(a.whatsapp) + '" style="color:' + GREEN + ';font-weight:bold">Join our WhatsApp community</a></p>' : ""), a.site);
 }
 
 /* ───────────── formatting ───────────── */
@@ -220,13 +363,14 @@ function formatTab(sh) {
   sh.setRowHeight(1, 40);
   sh.setFrozenRows(1);
   sh.setFrozenColumns(Math.min(isAppTab(sh.getName()) ? 3 : 2, n));
+  var kc = have.indexOf("Team key") + 1; if (kc) sh.getRange(2, kc, rows - 1, 1).setFontColor("#999999");
   sh.getRange(2, 1, rows - 1, 1).setNumberFormat("dd mmm yyyy, hh:mm");
   have.forEach(function (h, i) {
-    var w = LONG.test(h) ? 300 : /email/i.test(h) ? 220 : h === "Submitted" ? 140 : h === "Status" ? 120 : h === "Notes" ? 260 : 150;
+    var w = LONG.test(h) ? 300 : /email/i.test(h) ? 220 : h === "Submitted" ? 140 : h === "Status" || h === "Times sent" ? 110 : h === "Notes" ? 260 : 150;
     sh.setColumnWidth(i + 1, w);
     sh.getRange(2, i + 1, rows - 1, 1).setWrap(LONG.test(h) || h === "Notes").setVerticalAlignment("top");
   });
-  var sc = have.indexOf("Status") + 1;
+  var sc = /^(Check-ins|Submissions)$/.test(sh.getName()) ? 0 : have.indexOf("Status") + 1;
   if (sc) {
     var rng = sh.getRange(2, sc, rows - 1, 1);
     rng.setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(STATUS, true).setAllowInvalid(false).build());
@@ -239,35 +383,31 @@ function formatTab(sh) {
 }
 function tidyAll() { SpreadsheetApp.getActiveSpreadsheet().getSheets().forEach(function (sh) { if (sh.getLastColumn() > 1 && ["Email templates", "Settings"].indexOf(sh.getName()) < 0) formatTab(sh); }); }
 
-/* ───────────── the CEF menu: emails for project rounds ───────────── */
+/* ───────────── the CEF menu ───────────── */
 function onOpen() {
   SpreadsheetApp.getUi().createMenu("CEF")
-    .addItem("Send acceptance emails (Status: Accepted)", "sendAccepted")
-    .addItem("Send ‘not this time’ emails (Status: Not this time)", "sendDeclined")
-    .addItem("Send week-4 reminders (Status: Accepted)", "sendReminders")
+    .addItem("Send week 2 check-in reminders (teams that haven’t checked in)", "sendCheckinReminders")
+    .addItem("Send week 4 reminders (teams that haven’t handed in)", "sendReminders")
+    .addItem("Resend the welcome email to the selected rows", "resendSelected")
     .addSeparator()
     .addItem("Edit email wording and dates", "openTemplates")
     .addItem("Tidy formatting", "tidyAll")
     .addToUi();
 }
 var DEFAULT_SETTINGS = [
-  ["Kick-off date", "21 December 2026"],
-  ["Review (week 5)", "Week of 18 January 2027"],
-  ["Mentor", "Aviruch Bhatia, IVCCE"],
-  ["WhatsApp group link (accepted teams only)", ""],
+  ["WhatsApp group link", ""],
   ["Website", "https://cleanenergyforum.in"]];
 var DEFAULT_TEMPLATES = [
-  ["accepted", "You’re in: {problem} ({id})",
-    "Hi {first},\n\nGreat news: you’re accepted for {problem}: {project}\n\nKick-off: {kickoff}\nMentor: {mentor}\nJoin the participants’ WhatsApp group: {whatsapp}\n\nYour data: {data_link}\n\nThe plan: build for 4 weeks, with a check-in in week 2, then present in week 5.\nWhen you’re ready, submit your work here with your application ID {id}:\n{submit_link}\n\nSee you at kick-off,\nClean Energy Forum"],
-  ["declined", "About your application for {problem}",
-    "Hi {first},\n\nThank you for applying for {problem}. We couldn’t take everyone this round, and we’re not able to offer you a place this time.\n\nPlease stay with us: we’ll share the next round first with our community.\nGet notified: {site}/join/?wants=projects\n\nThank you for your interest,\nClean Energy Forum"],
+  ["checkin", "Week 2 check-in: {problem} ({id})",
+    "Hi {first},\n\nIt’s week 2 on {problem}. Please send your team’s short check-in from your team page: what you’ve done, what’s next, and anything you’re stuck on. It takes 5 minutes.\n\n{team_link}\n\nClean Energy Forum"],
   ["reminder", "One week to go: {problem} ({id})",
-    "Hi {first},\n\nOne week to go on {problem}. Here’s what to submit for your review ({review}):\n• your code, in a private repository shared only with the mentor\n• a 2-page write-up\n• a 3-minute demo video\n\nSubmit here with your application ID {id}:\n{submit_link}\n\nYou’ve got this,\nClean Energy Forum"]];
+    "Hi {first},\n\nOne week to go on {problem}. Hand in on your team page before the deadline:\n• a link to your code{private_note}\n• a 2-page write-up\n• a 3-minute demo video\n\n{team_link}\n\nYou’ve got this,\nClean Energy Forum"]];
 
 function setupTabs() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var st = ss.getSheetByName("Settings");
-  if (!st) { st = ss.insertSheet("Settings"); st.getRange(1, 1, 1, 2).setValues([["Setting", "Value"]]); st.getRange(2, 1, DEFAULT_SETTINGS.length, 2).setValues(DEFAULT_SETTINGS); st.setColumnWidth(1, 300); st.setColumnWidth(2, 420); st.getRange(1, 1, 1, 2).setFontWeight("bold").setBackground(GREEN).setFontColor("#fff"); st.setFrozenRows(1); }
+  if (!st) { st = ss.insertSheet("Settings"); st.getRange(1, 1, 1, 2).setValues([["Setting", "Value"]]); st.getRange(2, 1, DEFAULT_SETTINGS.length, 2).setValues(DEFAULT_SETTINGS); st.setColumnWidth(1, 300); st.setColumnWidth(2, 420); st.getRange(1, 1, 1, 2).setFontWeight("bold").setBackground(GREEN).setFontColor("#fff"); st.setFrozenRows(1);
+    st.getRange(DEFAULT_SETTINGS.length + 3, 1).setValue("The WhatsApp link goes into every welcome email and onto each team page. Dates live on the website."); }
   var tp = ss.getSheetByName("Email templates");
   if (!tp) {
     tp = ss.insertSheet("Email templates");
@@ -275,7 +415,7 @@ function setupTabs() {
     tp.getRange(2, 1, DEFAULT_TEMPLATES.length, 3).setValues(DEFAULT_TEMPLATES).setWrap(true).setVerticalAlignment("top");
     tp.getRange(1, 1, 1, 3).setFontWeight("bold").setBackground(GREEN).setFontColor("#fff"); tp.setFrozenRows(1);
     tp.setColumnWidth(1, 110); tp.setColumnWidth(2, 300); tp.setColumnWidth(3, 620);
-    tp.getRange(DEFAULT_TEMPLATES.length + 3, 1).setValue("Words in {curly brackets} are filled in for each person: {first} {name} {problem} {project} {id} {team} {kickoff} {review} {mentor} {whatsapp} {data_link} {submit_link} {site}. {data_link} comes from the ‘Private data link’ column of each application.");
+    tp.getRange(DEFAULT_TEMPLATES.length + 3, 1).setValue("Words in {curly brackets} are filled in for each person: {first} {name} {problem} {id} {team} {team_link} {whatsapp} {site} {private_note}.");
   }
   return { st: st, tp: tp };
 }
@@ -283,43 +423,58 @@ function openTemplates() { var t = setupTabs(); SpreadsheetApp.getActiveSpreadsh
 function settings() { var st = setupTabs().st, m = {}; st.getDataRange().getValues().slice(1).forEach(function (r) { m[r[0]] = r[1]; }); return m; }
 function template(key) { var tp = setupTabs().tp, t = null; tp.getDataRange().getValues().slice(1).forEach(function (r) { if (r[0] === key) t = { subject: r[1], body: r[2] }; }); return t; }
 
-function sendAccepted() { sendByStatus("Accepted", "accepted", "acceptance"); }
-function sendDeclined() { sendByStatus("Not this time", "declined", "not this time"); }
-function sendReminders() { sendByStatus("Accepted", "reminder", "week-4 reminder"); }
+function sendCheckinReminders() { sendTemplate("checkin", "check-in reminder", "Check-in"); }
+function sendReminders() { sendTemplate("reminder", "week 4 reminder", "Final submission"); }
 
-function sendByStatus(status, key, label) {
+/* emails every Accepted team that hasn't done the thing yet; never twice */
+function sendTemplate(key, label, doneCol) {
   var ui = SpreadsheetApp.getUi(), ss = SpreadsheetApp.getActiveSpreadsheet(), set = settings(), t = template(key), list = [];
   if (!t) { ui.alert("The ‘" + key + "’ template is missing from the Email templates tab."); return; }
   ss.getSheets().filter(function (sh) { return isAppTab(sh.getName()) && sh.getLastRow() > 1; }).forEach(function (sh) {
     var have = headersOf(sh), data = sh.getRange(2, 1, sh.getLastRow() - 1, have.length).getValues();
     data.forEach(function (r, i) {
       var g = function (h) { var k = have.indexOf(h); return k < 0 ? "" : String(r[k]); };
-      if (g("Status") !== status || g("Emails sent").indexOf(label) >= 0) return;
-      list.push({ sh: sh, row: i + 2, have: have, g: g });
+      if (g("Status") !== "Accepted" || g(doneCol) || g("Emails sent").indexOf(label) >= 0) return;
+      list.push({ sh: sh, row: i + 2, g: g });
     });
   });
-  if (!list.length) { ui.alert("Nobody to email: no rows with Status ‘" + status + "’ that haven’t had the " + label + " email yet."); return; }
+  if (!list.length) { ui.alert("Nobody to email: every Accepted team has already done this or had the " + label + "."); return; }
   var people = list.reduce(function (n, x) { return n + 1 + (x.g("Teammate 1 email") ? 1 : 0) + (x.g("Teammate 2 email") ? 1 : 0); }, 0);
-  if (people > MailApp.getRemainingDailyQuota()) { ui.alert("That’s " + people + " emails, more than today’s remaining Google limit (" + MailApp.getRemainingDailyQuota() + "). Try again tomorrow, or split by setting some statuses later."); return; }
-  if (ui.alert("Send the " + label + " email?", list.length + " application(s), " + people + " people in total (teammates are copied in). Each row is marked so nobody gets it twice.", ui.ButtonSet.YES_NO) !== ui.Button.YES) return;
-  var sent = 0;
+  if (people > MailApp.getRemainingDailyQuota()) { ui.alert("That’s " + people + " emails, more than today’s remaining Google limit (" + MailApp.getRemainingDailyQuota() + "). Try again tomorrow."); return; }
+  if (ui.alert("Send the " + label + "?", list.length + " team(s), " + people + " people. Each row is marked so nobody gets it twice.", ui.ButtonSet.YES_NO) !== ui.Button.YES) return;
+  var sent = 0, site = set["Website"] || "https://cleanenergyforum.in";
   list.forEach(function (x) {
-    var g = x.g, page = g("Project page"), dl = g("Private data link");
-    var vars = {
-      first: g("Full name").split(/\s+/)[0], name: g("Full name"), problem: x.sh.getName().replace(/ applications$/, ""), project: "", id: g("Application ID"),
-      team: g("Team name") || g("Full name"), kickoff: set["Kick-off date"] || "", review: set["Review (week 5)"] || "", mentor: set["Mentor"] || "",
-      whatsapp: set["WhatsApp group link (accepted teams only)"] || "we’ll send it shortly", site: set["Website"] || "",
-      data_link: dl || "we’ll share it with your team privately before kick-off", submit_link: page ? page.replace(/\/?$/, "/") + "submit/" : (set["Website"] || "") + "/research/"
-    };
-    var fill = function (s) { return String(s).replace(/\{(\w+)\}/g, function (m, k) { return vars[k] != null ? vars[k] : m; }); };
-    var cc = [g("Teammate 1 email"), g("Teammate 2 email")].filter(String).join(",");
-    try {
-      MailApp.sendEmail({ to: g("Email"), cc: cc, name: "Clean Energy Forum", replyTo: prop("REPLY_TO") || "", subject: fill(t.subject),
-        htmlBody: wrap(esc(fill(t.body)).replace(/\n/g, "<br>").replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" style="color:' + GREEN + '">$1</a>'), vars.site) });
-      var c = col(x.have, "Emails sent"), cell = x.sh.getRange(x.row, c), cur = String(cell.getValue());
-      cell.setValue((cur ? cur + "; " : "") + label + " " + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "d MMM"));
-      sent++;
-    } catch (err) { }
+    var g = x.g, problem = x.sh.getName().replace(/ applications$/, "");
+    var members = [{ name: g("Full name"), email: g("Email") }];
+    [1, 2].forEach(function (i) { if (g("Teammate " + i + " email")) members.push({ name: g("Teammate " + i + " name"), email: g("Teammate " + i + " email") }); });
+    members.forEach(function (m) {
+      var vars = { first: first(m.name), name: m.name, problem: problem, id: g("Application ID"), team: g("Team name") || g("Full name"),
+        team_link: site + "/team/#" + g("Application ID") + "." + g("Team key"), whatsapp: set["WhatsApp group link"] || "", site: site,
+        private_note: /roof/i.test(problem) ? " (in a private repository, shared only with the mentor)" : "" };
+      var fill = function (s) { return String(s).replace(/\{(\w+)\}/g, function (mm, k) { return vars[k] != null ? vars[k] : mm; }); };
+      if (sendMail(m.email, fill(t.subject), esc(fill(t.body)).replace(/\n/g, "<br>").replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" style="color:' + GREEN + '">$1</a>'), site)) sent++;
+    });
+    logEmail(x.sh, x.row, label);
   });
-  ui.alert("Sent the " + label + " email for " + sent + " of " + list.length + " application(s).");
+  ui.alert("Sent the " + label + " to " + sent + " of " + people + " people.");
+}
+
+/* resend the welcome email (with the team page link) to every member of the selected rows */
+function resendSelected() {
+  var ui = SpreadsheetApp.getUi(), sh = SpreadsheetApp.getActiveSheet(), set = settings();
+  if (!isAppTab(sh.getName())) { ui.alert("Open an applications tab and select the rows first."); return; }
+  var rng = sh.getActiveRange(), rows = [];
+  for (var r = rng.getRow(); r < rng.getRow() + rng.getNumRows(); r++) if (r > 1) rows.push(r);
+  if (!rows.length || ui.alert("Resend the welcome email?", rows.length + " application(s). Every member gets it again.", ui.ButtonSet.YES_NO) !== ui.Button.YES) return;
+  var site = set["Website"] || "https://cleanenergyforum.in", problem = sh.getName().replace(/ applications$/, "");
+  rows.forEach(function (row) {
+    var have = headersOf(sh), v = sh.getRange(row, 1, 1, have.length).getValues()[0];
+    var a = { g: function (h) { var k = have.indexOf(h); return k < 0 ? "" : String(v[k]).trim(); } };
+    if (!a.g("Team key") || a.g("Status") === "Withdrawn") return;
+    var page = a.g("Project page") || site + "/research/";
+    welcomeAll(teamOf(a), { id: a.g("Application ID"), problem: problem, project: "", link: site + "/team/#" + a.g("Application ID") + "." + a.g("Team key"), page: page,
+      kickoff: "21 December 2026", checkin: "3 January 2027", final: "17 January 2027", review: "18 January 2027", mentor: "", data: /roof/i.test(problem) ? "We’ll share the confidential data through a private link on your team page. Never forward it." : "", agree: null, site: site }, null);
+    logEmail(sh, row, "welcome (resent)");
+  });
+  ui.alert("Done.");
 }

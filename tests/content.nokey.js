@@ -54,20 +54,21 @@ const ROUND={
   label:"Winter Research Problems",
   heading:"Two real problems. Four weeks to crack one.",
   line:"Real data from IVCCE, Plaksha. Solo or a team of 3. No experience needed.",
-  deadline:"2026-12-19T23:59:00+05:30", replyBy:"2026-12-20", kickoff:"2026-12-21", review:"2027-01-18",
-  steps:[["Pick a problem","Two real problems with real data."],["Apply, alone or as a team","Up to 3 people. Takes 3 minutes."],["Get confirmed","We reply by email."],["Build for 4 weeks","Check-in with the mentor in week 2."],["Present in week 5","Show what you built and get feedback."]],
+  deadline:"2026-12-19T23:59:00+05:30", replyBy:"2026-12-20", kickoff:"2026-12-21", checkinDue:"2027-01-03T23:59:00+05:30", finalDue:"2027-01-17T23:59:00+05:30", review:"2027-01-18",
+  steps:[["Pick a problem","Two real problems with real data."],["Apply, alone or as a team","Up to 3 people. Takes 3 minutes."],["You’re in","Everyone who applies is in. Your team page link arrives by email."],["Build for 4 weeks","Check-in with the mentor in week 2."],["Present in week 5","Show what you built and get feedback."]],
   honest:"Nothing is guaranteed: no paper or position. Do exceptional work, and you could keep researching with our lab.",
   get:["Real data from IVCCE","A finished project with your name on it","Mentor feedback in weeks 2 and 5"],
   isnt:"A research position, a paper or a guarantee. If the mentor sees exceptional work, they may invite you to keep researching with the lab.",
   faq:[
    ["I’ve never coded. Can I apply?","Yes. You’ll learn as you go, and AI tools are welcome."],
-   ["Do I have to check thousands of roofs by hand?","No. You write code; the program does the checking."],
-   ["How much time does it take?","A few hours a week for 4 weeks, plus the review in week 5."],
-   ["Can I work with friends?","Yes, in teams of up to 3. Solo is fine too. One person applies for the whole team."],
+   ["Who gets in?","Everyone who applies before the deadline is in. You’ll get a welcome email straight away with your team page link."],
+   ["How much time does it take?","A few hours a week for 4 weeks, plus a short check-in in week 2 and the review in week 5."],
+   ["Can I work with friends?","Yes, in teams of up to 3. Solo is fine too. One person applies for the whole team. You can add or change teammates later on your team page."],
+   ["What is the team page?","A private page for your team, opened from the link in your welcome email. There you can see your team, change teammates, do the week 2 check-in and hand in your final work. No password needed. If you lose the link, enter your email on the team page and we’ll send it again."],
+   ["How do I hand in my work?","On your team page, by the end of week 4: a link to your code, a 2-page write-up and a 3-minute demo video. You can hand in again to replace it until the deadline."],
    ["Do I need to be from Plaksha?","No. It’s online, and anyone anywhere can apply."],
    ["Is it paid? Will I get a paper or a certificate?","No, nothing is guaranteed. You get real work, real data and mentor feedback. Exceptional work may lead to more research with the lab."],
-   ["What can I share publicly?","Problem 01: only a general description of your work, never the data. Problem 02: your bot and code, but not the raw survey or sensor data."],
-   ["Can I apply for both?","Pick one. If you really want both, say so in “Why this problem?”."],
+   ["Can I apply for both problems?","Pick one. If you really want both, say so in “Why this problem?”."],
    ["Who do I contact?","admin@cleanenergyforum.in"]]
 };
 const PROBLEMS=[
@@ -86,6 +87,14 @@ const PROBLEMS=[
  weeks:[["Explore",""],["Find and measure","Check-in"],["Reflectivity",""],["Run on all 20 and write up",""],["Review","Present"]],
  mentor:{name:"Aviruch Bhatia",role:"IVCCE, Plaksha University",line:"Mentors both Winter Research Problems.",photo:""},
  privateRepo:true,
+ faq:[
+  ["Do I have to check thousands of roofs by hand?","No. You write code; the program does the checking. Nobody checks 6,000 roofs by hand, or even 20."],
+  ["Where does the data come from, and how do I get it?","It’s real, confidential government data shared through IVCCE. It goes out only to teams that have applied, through a private link on your team page and in your email, before kick-off. Never forward the link."],
+  ["What exactly is confidential?","The homes, their coordinates, the images, and any results you produce from them. You can’t share or publish them, or say where the data came from."],
+  ["Can I use ChatGPT or other AI tools?","Yes, for help with code and ideas. But never paste or upload the coordinates, images or results into an AI tool that keeps your data. If you’re not sure, ask us first."],
+  ["Can I put my code on GitHub?","Only in a private repository, shared with the mentor. Never in a public one."],
+  ["What can I say about it on my CV or LinkedIn?","Describe the work in general terms, for example: “Built a geospatial pipeline to locate rooftops and estimate roof area and reflectivity from satellite imagery.” Don’t name the data or its source, and don’t show maps or results."],
+  ["What if someone breaks the agreement?","That person’s participation ends. Each teammate is responsible for keeping to it."]],
  agree:{id:"P01-CONF-v1",title:"Confidentiality agreement",
   text:"I agree that the homes, coordinates, images and any results I produce in this project are confidential. I won’t share them, publish them, upload them to public repositories or AI tools that keep data, or name the data’s source. On my CV or portfolio, I’ll describe the work only in general terms, for example: “Built a geospatial pipeline to locate rooftops and estimate roof area and reflectivity from satellite imagery.” I understand that breaking this ends my participation. Each teammate agrees to this individually."}},
 {slug:"clean-air",code:"CA",no:"02",short:"Clean air",title:"Everyone checks the AQI. Almost no one acts.",cat:"Research",status:"Open",
@@ -102,6 +111,13 @@ const PROBLEMS=[
  need:"Curiosity, a few hours a week, and any AI tool you like. No experience needed.",
  weeks:[["Explore and connect live data",""],["Findings into messages","Check-in"],["Test with people",""],["Improve and write up",""],["Review","Present"]],
  mentor:{name:"Aviruch Bhatia",role:"IVCCE, Plaksha University",line:"Mentors both Winter Research Problems.",photo:""},
+ faq:[
+  ["What data will I get?","Survey answers and indoor air sensor readings from IVCCE, with names and addresses removed. Use it only for this project and don’t share it."],
+  ["Do I need people to test my bot?","Yes, 15 to 30 people. Friends and family are fine. Each person must agree to take part, and can stop at any time."],
+  ["Can my bot give health advice?","It should follow official health advice, such as what the government says to do on a very poor air day. It must not give medical advice."],
+  ["WhatsApp or Telegram?","Either. Telegram is quicker to start with; WhatsApp reaches more people. Pick what you can get working."],
+  ["What can I share publicly?","Your bot and your code, yes. The raw survey or sensor data, no."],
+  ["Can I use ChatGPT or other AI tools?","Yes. Just don’t paste the raw survey or sensor data into tools that keep it."]],
  agree:{id:"P02-DATA-v1",title:"Data use and tester consent",
   text:"I’ll use IVCCE’s survey and sensor data only for this project and won’t share it. Anyone who tests my bot joins with their consent and can stop at any time. The bot will follow official health advice and won’t give medical advice."}}
 ];
@@ -230,7 +246,7 @@ const FORMS={
    {n:"details",t:"textarea",l:"Anything you would like us to know?",hint:"Optional",max:2000,rows:3}]},
  apply:{
   sheet:"applications",title:"Apply",submit:"Send application",
-  done:"Got it! Your application is in. We’ll reply by email by the date shown above.",
+  done:"Welcome aboard. Everyone who applies is in. We’ve emailed you and your teammates your team page link, the rules and what happens next.",
   next:["Look out for a confirmation email with your application ID.","We reply to everyone by email.","If accepted: kick-off, the WhatsApp group and your data access."],
   fields:[
    {t:"head",l:"About you"},
@@ -246,7 +262,7 @@ const FORMS={
    {n:"mates",t:"people",l:"Your teammates",hint:"1 or 2 people, besides you",req:1,max:2,when:["team","team"]},
    {n:"leader",t:"check",l:"I’m applying for my whole team. Each teammate has read the rules and the agreement on this page and agrees to them, and they’re happy for me to share their names and emails.",req:1,when:["team","team"],note:"Each teammate will get an email with these rules, so please check with them first."},
    {t:"head",l:"Why you"},
-   {n:"why",t:"textarea",l:"Why this problem?",req:1,max:900,rows:4,hint:"2 to 4 lines. This is what the mentor reads first."},
+   {n:"why",t:"textarea",l:"Why this problem?",max:900,rows:3,hint:"Optional: 2 to 4 lines"},
    {n:"built",t:"textarea",l:"Something you’ve built or done, in any field",hint:"Optional: a link or 2 lines",max:500,rows:2,ph:"A project, an article, a club event, an app…"},
    {n:"python",t:"choice",l:"Have you used Python or AI tools before?",req:1,hint:"Only to plan help, never to reject",o:[["yes","Yes"],["bit","A bit"],["no","Not yet"]]},
    {n:"heard",t:"choice",l:"How did you hear about us?",hint:"Optional",o:[["whatsapp","WhatsApp"],["instagram","Instagram"],["linkedin","LinkedIn"],["friend","A friend"],["other","Somewhere else"]]},
@@ -255,17 +271,32 @@ const FORMS={
    {n:"terms",t:"check",l:"I’ve read the rules on this page.",req:1},
    {n:"agree",t:"agree",l:"Agreement",req:1,from:"agree"},
    {n:"sign",t:"text",l:"Type your full name to sign",req:1,max:100,from:"agree",ph:"Same as your full name above"}]},
- submit:{
-  sheet:"Submissions",title:"Submit your work",submit:"Submit",
-  done:"Submitted. The mentor will see it before your review. You can submit again to replace it until the deadline.",
+ teamedit:{
+  sheet:"",title:"Change your team",submit:"Save team",done:"Saved. Everyone on the team, old and new, has been emailed.",
   fields:[
-   {n:"appid",t:"text",l:"Application ID",req:1,max:12,half:1,ph:"CR-7K2Q",hint:"From your acceptance email"},
-   {n:"email",t:"email",l:"Email you applied with",req:1,ac:"email",max:160,half:1},
-   {n:"repo",t:"url",l:"Code repository link",req:1,max:300},
-   {n:"private",t:"check",l:"My repository is private and shared only with the mentor.",req:1,from:"privateRepo"},
-   {n:"writeup",t:"url",l:"Write-up link (2 pages)",req:1,max:300},
-   {n:"video",t:"url",l:"Demo video link (about 3 minutes)",req:1,max:300},
-   {n:"notes",t:"textarea",l:"Anything the mentor should know?",hint:"Optional",max:1000,rows:3}]}
+   {n:"teamname",t:"text",l:"Team name",max:60},
+   {n:"mates",t:"people",l:"Teammates",hint:"Besides the person who applied. Up to 2.",max:2},
+   {n:"leader",t:"check",l:"Anyone I’m adding has read the rules and the agreement on the problem page and agrees to them.",req:1}]},
+ checkin:{
+  sheet:"Check-ins",title:"Week 2 check-in",submit:"Send check-in",done:"Check-in sent. Your mentor will see it before your week 2 call.",
+  fields:[
+   {n:"done",t:"textarea",l:"What have you done so far?",req:1,max:1200,rows:3},
+   {n:"next",t:"textarea",l:"What will you do next?",req:1,max:800,rows:2},
+   {n:"stuck",t:"textarea",l:"Anything you’re stuck on, or want to ask the mentor?",max:800,rows:2},
+   {n:"link",t:"url",l:"Link to your work so far",max:300}]},
+ submit:{
+  sheet:"Submissions",title:"Final submission",submit:"Hand in",
+  done:"Handed in. The mentor will look at it before your review. You can hand in again to replace it until the deadline.",
+  fields:[
+   {n:"repo",t:"url",l:"Link to your code",req:1,max:300,ph:"https://github.com/…"},
+   {n:"private",t:"check",l:"My code is in a private repository, shared only with the mentor.",req:1,from:"privateRepo"},
+   {n:"writeup",t:"url",l:"Link to your 2-page write-up",req:1,max:300,ph:"Google Doc or PDF link, shared so anyone with the link can view"},
+   {n:"video",t:"url",l:"Link to your 3-minute demo video",req:1,max:300,ph:"YouTube (unlisted), Drive or Loom"},
+   {n:"notes",t:"textarea",l:"Anything the mentor should know?",max:1000,rows:3}]},
+ teamlink:{
+  sheet:"",title:"Get your team page link",submit:"Email me the link",
+  done:"If that email is on an application, we’ve sent the team page link to it. Check your inbox and spam folder.",
+  fields:[{n:"email",t:"email",l:"The email you or your team applied with",req:1,ac:"email",max:160}]}
 };
 const JOINPAGE={title:"Join Clean Energy Forum",lead:"There is a place for everyone in clean energy. Pick how you would like to be part of it. Free, and no sign-in."};
 /* Ways to take part: shown on Home and Community. href is a page or an email with the subject already written. */
@@ -288,6 +319,7 @@ const MORE=[["/leadership/","Leadership","The team that runs the forum day to da
    Titles: aim for 60 characters or fewer. Descriptions: aim for 155 or fewer. Project pages use the project title and desc. */
 const SEO={
   home:{title:"Clean Energy Forum | Clean Energy Research Open to Everyone",desc:"A global community of students, academics and practitioners advancing clean energy research. Powered by IVCCE. Join a project, mentor or pitch an idea."},
+  team:{title:"Your team page | Clean Energy Forum",desc:"The private page for teams on the Winter Research Problems: your team, the week 2 check-in and the final submission."},
   research:{title:"Clean Energy Research Projects | Clean Energy Forum",desc:"Real clean energy problem statements open to students, faculty, mentors and partners worldwide. See how to join a project or bring a problem of your own."},
   events:{title:"Clean Energy Events and Workshops | Clean Energy Forum",desc:"Workshops, talks, conferences, Build Nights, hackathons and research sprints from Clean Energy Forum. Dates are announced here first."},
   insights:{title:"Dispatches: Clean Energy Explainers and Updates",desc:"Plain English explainers, deep dives and project updates on clean energy research from Clean Energy Forum."},

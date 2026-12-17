@@ -1,6 +1,6 @@
 /* Tests the Cloudflare form function (functions/api/join.js) with a fake Google Sheet and fake Turnstile.
    Run: node tests/fn.test.mjs (after python3 build.py, which writes lib/forms.gen.js) */
-import { onRequest, newId, projectOpen } from "../functions/api/join.js";
+import { onRequest, newId, newKey, projectOpen } from "../functions/api/join.js";
 import { PROJECTS } from "../lib/forms.gen.js";
 let calls = [], sheetReply = { ok: true }, tsReply = { success: true };
 globalThis.fetch = async (url, opt) => { calls.push({ url, opt }); return new Response(JSON.stringify(String(url).includes("turnstile") ? tsReply : sheetReply)); };
@@ -31,10 +31,12 @@ const j1 = await run("solo apply", req(base), 200, () => {
   ok(col(b, "Confidentiality agreement") === "Accepted (P01-CONF-v1)", "agreement version recorded");
   ok(col(b, "Type your full name to sign") === "ravi  kumar", "signature recorded");
   ok(col(b, "Source") === "qr", "source");
-  ok(b.app.agree.id === "P01-CONF-v1" && b.app.otherSheets[0] === "Clean air applications", "app info for sheet");
-  ok(b.ack.subject.includes("CR-") && b.ack.agree && b.ack.text.includes("20 December 2026"), "ack has ID, agreement and reply-by");
+  ok(b.app.info.agree.id === "P01-CONF-v1" && b.app.otherSheets[0] === "Clean air applications", "app info for sheet");
+  ok(/^[a-z2-9]{20}$/.test(b.app.key) && b.app.welcome === true && !b.ack, "team key made, welcome on, no separate ack");
+  ok(b.app.info.link === `https://cleanenergyforum.in/team/#${b.app.id}.${b.app.key}` && b.app.info.kickoff === "21 December 2026" && b.app.info.checkin === "3 January 2027" && b.app.info.final === "17 January 2027" && /private link/.test(b.app.info.data), "welcome info: link, dates, data note");
 });
-ok(/^CR-/.test(j1.id || ""), "ID returned to the page");
+ok(/^CR-/.test(j1.id || "") && /^[a-z2-9]{20}$/.test(j1.key || ""), "ID and key returned to the page");
+await run("apply without why/built (optional)", req({ ...base, why: "", built: "" }), 200);
 await run("team apply", req(team), 200, () => { const b = sent(); ok(col(b, "Team size") === "3" && col(b, "Teammate 2 email") === "dev@x.in" && col(b, "Teammate 1 email") === "riya@x.in", "teammate columns"); ok(b.app.mates.length === 2 && b.app.teamname === "Albedo", "mates for notices"); ok(col(b, "I’m applying for my whole team. Each teammate has read the rules and the agreement on this page and agrees to them, and they’re happy for me to share their names and emails.") === "Yes", "leader confirmation recorded"); });
 await run("team of 4 refused (3rd mate dropped)", req({ ...team, mates: [...team.mates, { name: "X", email: "x@x.in" }] }), 200, () => ok(col(sent(), "Team size") === "3", "max 3 people"));
 await run("team without leader tick", req({ ...team, leader: false }), 400);
@@ -53,17 +55,40 @@ await run("after the deadline (server-side)", req(base), 400, () => { });
 ok(projectOpen(PROJECTS["cool-roofs"]) === false && projectOpen(PROJECTS["clean-air"]) === true, "deadline helper");
 PROJECTS["cool-roofs"].deadline = "2099-01-01T00:00:00+05:30";
 
-// submissions
-const sub = { kind: "submit", slug: "cool-roofs", appid: "cr-ab2c", email: "Riya@x.in", repo: "https://github.com/x/y", private: true, writeup: "https://docs.example/w", video: "https://youtu.be/z", t: T };
-await run("submission ok", req(sub), 200, () => { const b = sent(); ok(b.action === "submit" && b.sub.appid === "CR-AB2C" && b.sub.appSheet === "Cool roofs applications" && b.sheet === "Submissions", "submit payload"); ok(col(b, "Problem") === "Cool roofs", "problem column"); });
-await run("submission: private repo tick needed for P01", req({ ...sub, private: false }), 400);
-await run("submission: clean air has no private tick", req({ ...sub, slug: "clean-air", appid: "CA-AB2C", private: undefined }), 200);
-await run("submission: ID for the other problem", req({ ...sub, appid: "CA-AB2C" }), 400);
-await run("submission: bad link", req({ ...sub, repo: "github" }), 400);
-sheetReply = { ok: false, code: "not_accepted" };
-const nj = await run("submission: sheet says not accepted", req(sub), 400); ok(/hasn’t been accepted/.test(nj.error), "friendly message");
-sheetReply = { ok: false, code: "email_mismatch" }; await run("submission: wrong email", req(sub), 400);
+// team page
+const K = "abcdefghijkmnpqrstu23", KEY = K.slice(0, 20);
+await run("team load with key", req({ kind: "team", id: "cr-ab2c", key: KEY }), 200, () => { const b = sent(); ok(b.action === "team_load" && b.id === "CR-AB2C" && b.key === KEY && b.sheet === "Cool roofs applications" && !b.login, "load payload"); });
+sheetReply = { ok: true, team: { id: "CR-AB2C", key: KEY, mates: [] } };
+await run("team load returns problem info", req({ kind: "team", id: "CR-AB2C", key: KEY }), 200, j => ok(j.team.slug === "cool-roofs" && j.team.privateRepo === true && j.team.short === "Cool roofs", "team + project"));
 sheetReply = { ok: true };
+await run("team sign-in with ID + email", req({ kind: "team", id: " cr-ab2c ", login: "Riya@X.in" }), 200, () => ok(sent().login === "riya@x.in" && !sent().key, "login payload"));
+await run("team: short key refused before the sheet", req({ kind: "team", id: "CR-AB2C", key: "abc" }), 400, () => ok(calls.length === 0, "no call"));
+await run("team: bad ID refused", req({ kind: "team", id: "XX-AB2C", key: KEY }), 400);
+await run("team: email sign-in only opens the page", req({ kind: "checkin", id: "CR-AB2C", login: "riya@x.in", done: "a", next: "b" }), 400, () => ok(calls.length === 0, "no call"));
+sheetReply = { ok: false, code: "no_match" }; const nm = await run("team: wrong email", req({ kind: "team", id: "CR-AB2C", login: "z@x.in" }), 400); ok(/don’t match/.test(nm.error), "friendly no-match");
+sheetReply = { ok: false, code: "locked" }; const lk = await run("team: locked after many tries", req({ kind: "team", id: "CR-AB2C", login: "z@x.in" }), 400); ok(/Too many tries/.test(lk.error), "locked message");
+sheetReply = { ok: false, code: "withdrawn" }; await run("team: withdrawn", req({ kind: "team", id: "CR-AB2C", key: KEY }), 400);
+sheetReply = { ok: true };
+const ci = { kind: "checkin", id: "CR-AB2C", key: KEY, done: "Found roofs", next: "Reflectivity", stuck: "", link: "", t: T };
+await run("check-in", req(ci), 200, () => { const b = sent(); ok(b.action === "checkin" && b.sheet === "Check-ins" && col(b, "What have you done so far?") === "Found roofs" && col(b, "Application ID") === "CR-AB2C" && ["On time", "Late"].includes(col(b, "Timing")), "check-in row"); ok(b.link.endsWith("/team/#CR-AB2C." + KEY), "link for receipt"); });
+await run("check-in: missing answer", req({ ...ci, next: "" }), 400);
+await run("check-in: wrong key never reaches a form", req({ ...ci, key: "x" }), 400);
+const sub = { kind: "submit", id: "CR-AB2C", key: KEY, repo: "https://github.com/x/y", private: true, writeup: "https://docs.example/w", video: "https://youtu.be/z", t: T };
+await run("final submission", req(sub), 200, () => { const b = sent(); ok(b.action === "submit" && b.sheet === "Submissions" && b.appSheet === "Cool roofs applications" && col(b, "Problem") === "Cool roofs", "submit payload"); });
+await run("final: private repo tick needed for P01", req({ ...sub, private: false }), 400);
+await run("final: clean air has no private tick", req({ ...sub, id: "CA-AB2C", private: undefined }), 200, () => ok(sent().sheet === "Submissions" && sent().appSheet === "Clean air applications", "clean air"));
+await run("final: bad link", req({ ...sub, repo: "github" }), 400);
+const te = { kind: "teamedit", id: "CR-AB2C", key: KEY, teamname: "Albedo", mates: [{ name: "Meera", email: "Meera@x.in" }], leader: true, t: T };
+await run("team change", req(te), 200, () => { const b = sent(); ok(b.action === "team_update" && b.mates[0].email === "meera@x.in" && b.info.link.includes("CR-AB2C." + KEY) && b.otherSheets.length === 2, "team update payload"); });
+await run("team change: no confirmation", req({ ...te, leader: false }), 400);
+await run("team change: 3 mates cut to 2", req({ ...te, mates: [{ name: "A", email: "a@x.in" }, { name: "B", email: "b@x.in" }, { name: "C", email: "c@x.in" }] }), 200, () => ok(sent().mates.length === 2, "max 2"));
+await run("team change: going solo is allowed", req({ ...te, mates: [] }), 200);
+sheetReply = { ok: false, code: "taken" }; await run("team change: person already on another team", req(te), 400); sheetReply = { ok: true };
+await run("lost link", req({ kind: "teamlink", email: "Riya@X.in", t: T }), 200, () => { const b = sent(); ok(b.action === "link" && b.email === "riya@x.in" && b.sheets.length === 2, "link payload"); });
+sheetReply = { ok: false, code: "too_many" }; await run("lost link: rate limit still looks the same", req({ kind: "teamlink", email: "riya@x.in", t: T }), 200); sheetReply = { ok: true };
+tsReply = { success: false }; await run("lost link: unverified sends nothing", req({ kind: "teamlink", email: "riya@x.in", ts: "t", t: T }, { TURNSTILE_SECRET: "k" }), 200, () => ok(calls.filter(c => !String(c.url).includes("turnstile")).length === 0, "no email")); tsReply = { success: true };
+await run("team actions skip the spam check", req(ci, { TURNSTILE_SECRET: "k" }), 200, () => ok(!calls.some(c => String(c.url).includes("turnstile")), "no turnstile call"));
+ok(new Set(Array.from({ length: 300 }, () => newKey())).size === 300 && /^[a-z2-9]{20}$/.test(newKey()), "keys are random");
 
 // shared protections
 await run("unknown form", req({ ...community, kind: "hack" }), 400);
@@ -73,7 +98,7 @@ await run("bad json", req("{nope"), 400);
 await run("honeypot", req({ ...base, website: "x" }), 200, () => ok(calls.length === 0, "no save"));
 await run("too fast", req({ ...base, t: 900 }), 200, () => ok(calls.length === 0, "no save"));
 await run("too big", req("x".repeat(31000)), 413);
-tsReply = { success: false }; await run("turnstile fails: saved, flagged", req({ ...base, ts: "t" }, { TURNSTILE_SECRET: "k" }), 200, () => { const b = sent(); ok(col(b, "Spam check") === "Failed" && b.name.endsWith("(unverified)") && !b.ack, "flagged, no auto email"); });
+tsReply = { success: false }; await run("turnstile fails: saved, flagged", req({ ...base, ts: "t" }, { TURNSTILE_SECRET: "k" }), 200, () => { const b = sent(); ok(col(b, "Spam check") === "Failed" && b.name.endsWith("(unverified)") && b.app.welcome === false, "flagged, no welcome email"); });
 tsReply = { success: true }; await run("turnstile ok", req({ ...base, ts: "t" }, { TURNSTILE_SECRET: "k" }), 200, () => ok(col(sent(), "Spam check") === "Passed", "passed"));
 sheetReply = { ok: false }; await run("sheet down", req(base), 502); sheetReply = { ok: true };
 await run("not configured", req(base, { SHEET_WEBHOOK_URL: "" }), 503);
