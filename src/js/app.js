@@ -246,7 +246,7 @@ function fieldHtml(fid,f,opt={}){
 function formHtml(key,opt={}){
   const F=FORMS[key];
   return `<form class="cform" id="f-${key}" data-form="${key}"${opt.project?` data-project="${esc(opt.project)}"`:""}${opt.slug?` data-slug="${esc(opt.slug)}"`:""}${opt.nots?" data-nots=\"1\"":""} novalidate>${flatFields(F.fields).some(f=>f.req&&(!f.from||opt[f.from]))?`<p class="reqnote">Fields marked ${REQ} are required.</p>`:""}<div class="fgrid">${F.fields.map(f=>fieldHtml(key,f,opt)).join("")}</div>
-<input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true"><div class="ts"></div>
+<input class="hp" name="cef_trap_x" tabindex="-1" autocomplete="one-time-code" aria-hidden="true"><div class="ts"></div>
 <p class="ferr fsend" role="alert" hidden></p>
 <div class="jacts"><button class="btn btn-primary fsubmit" type="submit"><span>${F.submit}</span>${ARR}</button></div>
 ${["teamedit","checkin","submit"].includes(key)?"":`<p class="fnote">${F.note?F.note+" ":""}We use your details only to contact you about Clean Energy Forum. We never sell or share them.</p>`}</form>
@@ -777,7 +777,7 @@ async function postForm(rec){
   return j;
 }
 function mailFallback(rec){
-  const body=Object.entries(rec).filter(([k,v])=>v!==""&&v!==false&&!["t","ts","website","kind","page"].includes(k)&&!(Array.isArray(v)&&!v.length)).map(([k,v])=>`${k}: ${Array.isArray(v)?v.join(", "):v}`).join("\n");
+  const body=Object.entries(rec).filter(([k,v])=>v!==""&&v!==false&&!["t","ts","hp","kind","page"].includes(k)&&!(Array.isArray(v)&&!v.length)).map(([k,v])=>`${k}: ${Array.isArray(v)?v.join(", "):v}`).join("\n");
   return `mailto:${CONFIG.contactEmail}?subject=${encodeURIComponent("Clean Energy Forum: "+(FORMS[rec.kind]||{}).title)}&body=${encodeURIComponent(body)}`;
 }
 const flatFields=fs=>fs.flatMap(f=>f.t==="more"?f.f:[f]);
@@ -816,7 +816,7 @@ function bindForm(f,{extra={},onDone}={}){
     else{const i=f.querySelector(`[name="${fd.n}"]`);if(i&&fd.t!=="check")i.value=v.slice(0,fd.max||200)}});sync()};
   f.reset2=()=>{f.reset();t0=Date.now();fields.forEach(fd=>setErr(fd,false));$(".fsend",f).hidden=true;const s=$(".fsubmit",f);s.disabled=false;$("span",s).textContent=F.submit;f.hidden=false;const d=f.nextElementSibling;d.hidden=true;sync()};
   /* drafts: answers are kept on this device while typing, so a closed tab or a slow network never loses them */
-  const snap=()=>{const o={};$$("input[name],textarea[name]",f).forEach(i=>{if(i.name==="website")return;if(i.type==="checkbox"||i.type==="radio"){if(i.checked)(o[i.name]=o[i.name]||[]).push(i.value)}else if(i.value)o[i.name]=i.value});
+  const snap=()=>{const o={};$$("input[name],textarea[name]",f).forEach(i=>{if(i.name==="cef_trap_x")return;if(i.type==="checkbox"||i.type==="radio"){if(i.checked)(o[i.name]=o[i.name]||[]).push(i.value)}else if(i.value)o[i.name]=i.value});
     $$(".pfield",f).forEach(b=>{o["__"+b.dataset.f]=people(b)});return o};
   const restore=o=>{if(!o)return;$$("input[name],textarea[name]",f).forEach(i=>{if(!(i.name in o))return;if(i.type==="checkbox"||i.type==="radio")i.checked=[].concat(o[i.name]).includes(i.value);else i.value=o[i.name]});
     $$(".pfield",f).forEach(b=>{const ps=o["__"+b.dataset.f]||[];const rows=$(".prows",b);ps.forEach((x,k)=>{if(k>0&&rows.children.length<+b.dataset.max){const r=rows.firstElementChild.cloneNode(true);rows.appendChild(r)}const r=rows.children[k];if(!r)return;$('[data-k=name]',r).value=x.name||"";$('[data-k=email]',r).value=x.email||"";$('[data-k=org]',r).value=x.org||""})})};
@@ -831,7 +831,7 @@ function bindForm(f,{extra={},onDone}={}){
     const send=$(".fsubmit",f),err=$(".fsend",f);err.hidden=true;
     let first=null;fields.forEach(fd=>{const ok=check(fd);setErr(fd,!ok);if(!ok&&!first)first=box(fd.n)});
     if(first){const d=first.closest("details");if(d)d.open=true;const i=first.classList.contains("pfield")?$$("input",first).find(x=>!x.value)||$("input",first):$("input,textarea",first);i&&i.focus();first.scrollIntoView({block:"center",behavior:reduce?"auto":"smooth"});return}
-    const rec={kind:key,ref:refNow(),...(f.dataset.project?{project:f.dataset.project}:{}),...(f.dataset.slug?{slug:f.dataset.slug}:{}),...extra,website:f.website.value,t:Date.now()-t0,page:location.pathname+location.search};
+    const rec={kind:key,ref:refNow(),...(f.dataset.project?{project:f.dataset.project}:{}),...(f.dataset.slug?{slug:f.dataset.slug}:{}),...extra,hp:f.cef_trap_x.value,t:Date.now()-t0,page:location.pathname+location.search};
     fields.forEach(fd=>{const b=box(fd.n);if(!b||b.hidden)return;
       if(fd.t==="people")rec[fd.n]=people(b);else if(fd.t==="chips")rec[fd.n]=vals(fd.n);else if(fd.t==="choice")rec[fd.n]=vals(fd.n)[0]||"";else if(fd.t==="check"||fd.t==="agree")rec[fd.n]=$("input",b).checked;else rec[fd.n]=$("input,textarea",b).value.trim()});
     const tsEl=$(".ts",f);
