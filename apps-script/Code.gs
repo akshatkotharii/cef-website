@@ -496,7 +496,7 @@ function resendSelected() {
     if (!a.g("Team key") || a.g("Status") === "Withdrawn") return;
     var page = a.g("Project page") || site + "/research/";
     welcomeAll(teamOf(a), { id: a.g("Application ID"), problem: problem, project: "", link: site + "/team/#" + a.g("Application ID") + "." + a.g("Team key"), page: page,
-      kickoff: "21 December 2026", checkin: "3 January 2027", final: "17 January 2027", review: "18 January 2027", mentor: "", data: /roof/i.test(problem) ? "We’ll share the confidential data through a private link on your team page. Never forward it." : "", agree: null, site: site }, null);
+      kickoff: "28 December 2026", checkin: "10 January 2027", final: "24 January 2027", review: "25 January 2027", mentor: "", data: /roof/i.test(problem) ? "We’ll share the confidential data through a private link on your team page. Never forward it." : "", agree: null, site: site }, null);
     logEmail(sh, row, "welcome (resent)");
   });
   ui.alert("Done.");

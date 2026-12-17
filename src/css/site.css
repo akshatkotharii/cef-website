@@ -790,3 +790,28 @@ html[data-path=support] [data-panel=community]{display:none}html[data-path=suppo
 .tdata{border-color:var(--accent,#13623C)}
 .tside p{margin:0 0 12px}
 @media (max-width:860px){.tlogin,.tgrid{grid-template-columns:1fr}.thead{flex-direction:column}}
+/* alone or team: two big cards at the top of the application */
+.bigpick legend{font:700 1.15rem/1.3 var(--sans);color:var(--ink);margin-bottom:12px}
+.bigopts{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.bigopt{position:relative;display:flex;flex-wrap:nowrap;gap:14px;align-items:flex-start;padding:18px 20px;border:2px solid var(--line);border-radius:16px;cursor:pointer;background:var(--card);transition:border-color .2s,background .2s,box-shadow .2s}
+.bigopt:hover{border-color:#9DB8A8}
+.bigopt input{position:absolute;opacity:0;width:1px;height:1px}
+.bigopt .bo-i{flex:none;width:44px;height:44px;border-radius:12px;background:var(--surface);display:grid;place-items:center;color:var(--accent)}
+.bigopt .bo-i svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2}
+.bo-t{display:grid;gap:4px;min-width:0;flex:1;padding-right:24px}.bo-t b{font-size:1.05rem;color:var(--ink)}.bo-t small{font-size:14px;color:var(--muted)}
+.bo-c{position:absolute;top:14px;right:14px;width:22px;height:22px;border-radius:50%;border:2px solid var(--line)}
+.bigopt:has(input:checked){border-color:var(--accent);background:#F2F8F4;box-shadow:0 0 0 3px rgba(19,98,60,.12)}
+.bigopt:has(input:checked) .bo-i{background:var(--accent);color:#fff}
+.bigopt:has(input:checked) .bo-c{border-color:var(--accent);background:var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3'%3E%3Cpath d='M6 12.5l4 4 8-9'/%3E%3C/svg%3E") center/14px no-repeat}
+.bigopt:has(input:focus-visible){outline:3px solid var(--focus);outline-offset:2px}
+/* the team block stands out while it's open */
+.cform .fhead[data-when]{color:var(--accent-text)}
+.cform [data-when="team:team"]:not(.fhead){background:#F2F8F4;border-left:4px solid var(--accent);padding:14px 16px;border-radius:0 12px 12px 0}
+/* the application ID on the success screen */
+.jdone-code{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px 16px;padding:18px 20px;border:2px dashed var(--accent);border-radius:16px;background:#F2F8F4;margin:6px 0 18px;max-width:520px}
+.jdone-code span{grid-column:1/-1;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--accent-text)}
+.jdone-code b{font:800 clamp(1.8rem,5vw,2.4rem)/1 var(--sans);letter-spacing:.08em;color:var(--ink)}
+.jdone-code small{grid-column:1/-1;font-size:14px;color:var(--muted)}
+.jdone-code .jcopy{min-height:40px;padding:8px 18px}
+.home-round .rb-acts{margin-top:28px}
+@media (max-width:640px){.bigopts{grid-template-columns:1fr}}
