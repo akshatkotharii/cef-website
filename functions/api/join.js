@@ -174,9 +174,9 @@ async function handlePost({ request, env }) {
     return json({ ok: true, team: { ...j.team, slug: proj.slug, short: proj.short, title: proj.title, privateRepo: !!proj.privateRepo } });
   }
 
-  /* bots fill the hidden field, or send faster than a person can type: pretend success, save nothing */
-  if (d.website) return json({ ok: true });
-  if (Number(d.t) > 0 && Number(d.t) < 2500) return json({ ok: true });
+  /* The hidden field and a very fast send only mark the entry, never drop it: browser autofill can fill the hidden
+     field, and remembered details let a real person send within a second or two. */
+  const trap = !!(d.hp || d.website) || (Number(d.t) > 0 && Number(d.t) < 1500);
 
   const v = validate(kind, d, proj);
   if (v.error) return json({ ok: false, error: v.error }, 400);
@@ -189,7 +189,8 @@ async function handlePost({ request, env }) {
   if (env.TURNSTILE_SECRET && !TEAM_KINDS.includes(kind)) {
     check = (await turnstileOk(clean(d.ts, 4000), env.TURNSTILE_SECRET, request.headers.get("CF-Connecting-IP"))) ? "Passed" : "Failed";
   }
-  const flagged = check === "Failed";
+  const flagged = check === "Failed" || trap;
+  if (trap) check = check + " (sent very fast or hidden field filled)";
   const teamUrl = (i, k) => `${SITE.url}/team/#${i}.${k}`;
 
   if (kind === "teamlink") {
