@@ -31,7 +31,7 @@ function makeSheet(name) {
   };
   return sh;
 }
-let ctxActive; const tabs = {}, cache = {}; let mails = [], alerts = [], uiAnswer = "YES", active = null;
+let ctxActive, pdfFolder = null; const tabs = {}, cache = {}; let mails = [], alerts = [], uiAnswer = "YES", active = null;
 const props = { SECRET: "s3cret", NOTIFY_EMAIL: "team@example.com", NOTIFY_SKIP: "Members", AUTO_REPLY: "on", REPLY_TO: "admin@cef.in" };
 const ss = { getSheetByName: n => tabs[n] || null, insertSheet: n => (tabs[n] = makeSheet(n)), getUrl: () => "https://sheet", getSheets: () => Object.values(tabs), setActiveSheet: s => { active = s; } };
 ctxActive = { sheet: null, row: 2, n: 1 };
@@ -50,7 +50,8 @@ const ctx = {
   MailApp: { sendEmail: o => mails.push(o), getRemainingDailyQuota: () => 100 },
   ContentService: { MimeType: { JSON: "json" }, createTextOutput: s => ({ setMimeType: () => s }) },
   Session_: 0, Logger: { log() { } },
-  Utilities: { formatDate: () => "21 Dec" },
+  Utilities: { formatDate: () => "21 Dec", newBlob: (html) => ({ getAs: () => ({ setName: n => ({ name: n, html }) }) }) },
+  DriveApp: { getFoldersByName: () => ({ hasNext: () => !!pdfFolder, next: () => pdfFolder }), createFolder: n => (pdfFolder = { name: n, files: [], createFile: b => { pdfFolder.files.push(b); return { getUrl: () => "https://drive.example/" + pdfFolder.files.length }; } }), getFolderById: () => { throw new Error("no"); } },
   CacheService: { getScriptCache: () => ({ get: k => cache[k] ?? null, put: (k, v) => { cache[k] = v; } }) }, Session: { getScriptTimeZone: () => "Asia/Kolkata" },
 };
 vm.createContext(ctx); vm.runInContext(fs.readFileSync("apps-script/Code.gs", "utf8"), ctx);
@@ -81,16 +82,29 @@ ok(wel.map(m => m.to).sort().join() === "dev@x.in,ravi@x.in,riya@x.in", "welcome
 ok(wel.every(m => m.htmlBody.includes("/team/#CR-AAAA.k") && m.htmlBody.includes("3 January 2027") && m.htmlBody.includes("Keep it secret.")), "welcome has team link, dates, agreement");
 ok(wel.find(m => m.to === "riya@x.in").htmlBody.includes("Reply to this email") && !wel.find(m => m.to === "ravi@x.in").htmlBody.includes("take you off"), "teammates can opt out, lead isn't asked");
 ok(String(T[1][c("Emails sent")]).startsWith("welcome"), "welcome logged");
+ok(pdfFolder && pdfFolder.name === "CEF signed agreements" && pdfFolder.files.length === 1 && pdfFolder.files[0].name === "P01-CONF-v1 CR-AAAA Ravi Kumar.pdf", "signed agreement PDF saved to Drive");
+ok(/Keep it secret\./.test(pdfFolder.files[0].html) && /Riya/.test(pdfFolder.files[0].html) && /CR-AAAA/.test(pdfFolder.files[0].html), "PDF has the text, teammates and ID");
+ok(T[1][c("Agreement PDF")] === "https://drive.example/1" && alert1[0].htmlBody.includes("drive.example/1"), "PDF link in the row and the alert");
 const sh = tabs["Cool roofs applications"];
 ok(sh.validation && sh.validation.list.join() === "New,Accepted,Contacted,Done,Withdrawn", "status dropdown");
 ok(sh.rules.length === 5 && sh.filter && sh.frozen.join() === "1,3", "colours, filter, frozen header");
 // unverified (spam check failed): saved, but nobody emailed except the team inbox
 mails = []; post(appRow("CR-SPAM", "Bot", "bot@x.in", [], "spamspamspamspamspam", false));
-ok(mails.length === 1 && mails[0].subject.startsWith("[CEF") && String(T[2][c("Notes")]).includes("no welcome email"), "unverified: no welcome, noted");
+ok(mails.length === 1 && mails[0].subject.startsWith("[CEF"), "welcome turned off: only the team alert");
 T[2][c("Status")] = "Withdrawn";
+// 2b. fast save, then emails in a second call; never twice
+mails = []; const fast = appRow("CR-FAST", "Fay", "fay@x.in"); fast.defer = true; fast.ip = "1.2.3.4";
+ok(post(fast).ok && mails.length === 0 && T[T.length - 1][c("Application ID")] === "CR-FAST", "deferred save sends nothing yet");
+const after = { ...fast, defer: false, action: "after" };
+ok(post(after).ok && mails.some(m => m.to === "fay@x.in" && m.subject.startsWith("You’re in")), "after-call sends the welcome");
+const n1 = mails.length; post(after); ok(mails.length === n1, "after-call never runs twice");
+for (let i = 0; i < 31; i++) { const x = appRow("CR-IP" + String(i).padStart(2, "0"), "Bot" + i, "b" + i + "@x.in"); x.defer = true; x.ip = "9.9.9.9"; post(x); if (i === 30) { mails = []; post({ ...x, defer: false, action: "after" }); } }
+ok(!mails.some(m => m.subject.startsWith("You’re in")) && String(T[T.length - 1][c("Notes")]).includes("Many applications"), "31st application from one network: saved, no welcome");
+T.forEach(r => { if (/^CR-(IP|FAST)/.test(r[c("Application ID")])) r[c("Status")] = "Withdrawn"; });
 // 3. duplicates
 post(appRow("CR-BBBB", "Riya S", "riya@x.in", [], KEY2));
-ok(String(T[3][c("Notes")]).includes("Same person as CR-AAAA") && String(T[1][c("Notes")]).includes("Same person as CR-BBBB"), "duplicate flagged on both rows");
+const RB = T.find(r => r[c("Application ID")] === "CR-BBBB");
+ok(String(RB[c("Notes")]).includes("Same person as CR-AAAA") && String(T[1][c("Notes")]).includes("Same person as CR-BBBB"), "duplicate flagged on both rows");
 post({ ...appRow("CA-CCCC", "Ravi Kumar", "ravi@x.in"), sheet: "Clean air applications", app: { ...appRow("CA-CCCC", "Ravi Kumar", "ravi@x.in").app, id: "CA-CCCC", otherSheets: ["Cool roofs applications"] } });
 ok(String(tabs["Clean air applications"].g[1][tabs["Clean air applications"].g[0].indexOf("Notes")]).includes("Also applied to Cool roofs as CR-AAAA") && String(T[1][c("Notes")]).includes("Also applied to Clean air as CA-CCCC"), "cross-problem flagged both ways");
 // 4. team page: sign-in

@@ -352,6 +352,25 @@ ${home?`<div class="acts rb-acts"><a class="btn btn-primary" href="/research/">S
 </div></section>`;
 }
 
+/* the starter kit: key ideas, free tools, first steps and what's in the data, one tab at a time */
+const albedoViz=()=>`<div class="kviz" aria-hidden="true"><div class="kv-bar"><span style="--a:.08;--c:#2b2b2b">Dark roof<b>0.1</b></span><span style="--a:.3;--c:#6E6258">Concrete<b>0.3</b></span><span style="--a:.65;--c:#f4f2ec">Cool roof<b>0.7</b></span></div><p>Albedo: the share of sunlight a roof reflects</p></div>`;
+const aqiViz=()=>`<div class="kviz" aria-hidden="true"><div class="kv-scale">${[["Good","#1E7B3C","#fff"],["Satisfactory","#9ACD32","#14210A"],["Moderate","#F4C430","#2A2000"],["Poor","#F28C28","#2A1400"],["Very poor","#B3192E","#fff"],["Severe","#7E1E2E","#fff"]].map(x=>`<span style="--c:${x[1]};--t:${x[2]}">${x[0]}</span>`).join("")}</div><p>India’s AQI bands, from 0 to 500</p></div>`;
+function kitHtml(p,head){
+  const k=p.kit,id=p.slug,T=[["ideas","Key ideas"],["tools","Free tools"],["steps","First steps"],["data","What’s in the data"]];
+  const panel={
+    ideas:`<div class="kideas">${k.ideas.map(x=>`<div class="kidea">${icon(x[0])}<div><b>${x[1]}</b><p>${x[2]}</p>${x[3]==="albedo"?albedoViz():x[3]==="aqi"?aqiViz():""}</div></div>`).join("")}</div>`,
+    tools:`<div class="ktools">${k.tools.map(x=>`<a class="ktool" href="${x[2]}" target="_blank" rel="noopener"><b>${x[0]}</b><span>${x[1]}</span><i>${ARR}</i></a>`).join("")}</div>`,
+    steps:`<ol class="ksteps">${k.steps.map(s=>`<li>${s}</li>`).join("")}</ol>`,
+    data:`<div class="kdata"><p>Each row of the confidential data has:</p><ul>${k.data.map(d=>`<li>${icon("check")}<span>${d}</span></li>`).join("")}</ul><p class="muted">You get access after kick-off, with the email you applied with.</p></div>`};
+  return `<section class="wsec kit" id="kit">${head}<p class="big kintro">${k.intro}</p><p class="klearn">You’ll learn: ${p.learn.map(l=>`<em>${l}</em>`).join("")}</p>
+<div class="ktabs" role="tablist" aria-label="Starter kit">${T.map((t,i)=>`<button type="button" role="tab" id="kt-${id}-${t[0]}" aria-controls="kp-${id}-${t[0]}" aria-selected="${i===0}" tabindex="${i?-1:0}">${t[1]}</button>`).join("")}</div>
+${T.map((t,i)=>`<div class="kpanel" role="tabpanel" id="kp-${id}-${t[0]}" aria-labelledby="kt-${id}-${t[0]}"${i?" hidden":""}>${panel[t[0]]}</div>`).join("")}
+<p class="kask">${k.ask}</p></section>`;
+}
+function bindKit(root){$$(".ktabs",root).forEach(tl=>{const tabs=$$("[role=tab]",tl),pick=t=>{tabs.forEach(x=>{const on=x===t;x.setAttribute("aria-selected",on);x.tabIndex=on?0:-1;document.getElementById(x.getAttribute("aria-controls")).hidden=!on})};
+  tl.addEventListener("click",e=>{const t=e.target.closest("[role=tab]");if(t)pick(t)});
+  tl.addEventListener("keydown",e=>{const i=tabs.indexOf(document.activeElement);if(i<0)return;let n=e.key==="ArrowRight"?i+1:e.key==="ArrowLeft"?i-1:e.key==="Home"?0:e.key==="End"?tabs.length-1:null;if(n==null)return;e.preventDefault();n=(n+tabs.length)%tabs.length;tabs[n].focus();pick(tabs[n])})})}
+
 /* a problem page: the same 11 sections, in the same order, for every problem */
 function winter(p){
   const i=PROBLEMS.indexOf(p),open=isOpen(p),other=PROBLEMS.filter(WIN).find(x=>x!==p);
@@ -369,20 +388,19 @@ ${open?countdown(p.deadline||ROUND.deadline):""}</div>
 <div class="wbody wrap">
 <section class="wsec" id="problem">${H(2,"The problem")}<div class="wp-lines">${p.problem.map((l,k)=>`<p style="--k:${k}">${l}</p>`).join("")}</div>${stats}${p.allCode?`<p class="callout">${p.allCode}</p>`:""}</section>
 <section class="wsec" id="how">${H(3,"How it works")}${flow}</section>
-<section class="wsec split" id="build"><div>${H(4,"What you’ll build")}<p class="big">${p.build}</p></div>
-<div>${H(5,"What you hand in")}<ul class="handin">${p.handin.map(h=>`<li>${icon("check")}<span>${h}</span></li>`).join("")}</ul></div></section>
-<section class="wsec split" id="learn"><div>${H(6,"You’ll learn as you go")}<span class="ltags">${p.learn.map(l=>`<em>${l}</em>`).join("")}</span></div>
-<div>${H(7,"All you need")}<p class="big">${p.need}</p></div></section>
-<section class="wsec" id="weeks">${H(8,"Your five weeks")}<ol class="weeks" data-draw>${p.weeks.map((w,k)=>`<li class="${k===4?"rev":""}${w[1]==="Check-in"?" chk":""}" style="--k:${k}"><span class="wk">${k===4?"Week 5":"Week "+(k+1)}</span><b>${w[0]}</b><small>${weekRange(k)}</small>${w[1]==="Check-in"?`<span class="flag">Check-in</span>`:""}</li>`).join("")}</ol>
-<p class="fnote">Kick-off ${dLong(ROUND.kickoff)}. Online, at times that suit your team.</p></section>
-<section class="wsec split" id="mentor"><div>${H(9,"Your mentor")}<div class="mcard">${p.mentor.photo?`<img src="${p.mentor.photo}" alt="${esc(p.mentor.name)}" width="120" height="120" loading="lazy">`:`<span class="mono" aria-hidden="true">${p.mentor.name.split(" ").map(w=>w[0]).join("")}</span>`}<div><b>${p.mentor.name}</b><span>${p.mentor.role}</span><p>${p.mentor.line}</p></div></div></div>
-<div id="rules">${H(10,"Rules")}<div class="rules"><p class="ag-t">${p.agree.title}<span>${p.agree.id}</span></p><p>${p.agree.text}</p>
-<p class="rules-more">Also: give ${p.commit}, attend the week 2 check-in and the week 5 review, and keep your code private, shared only with the mentor. Teams are up to 3 people; one person applies for the team and confirms everyone agrees.</p></div></div></section>
-<section class="wsec split" id="get"><div>${H(11,"What you get")}<ul class="handin">${ROUND.get.map(g=>`<li>${icon("check")}<span>${g}</span></li>`).join("")}</ul></div>
-<div><p class="snum">&nbsp;</p><h2>What this isn’t</h2><p class="big muted">${ROUND.isnt}</p></div></section>
+${p.kit?kitHtml(p,H(4,"Starter kit")):""}
+<section class="wsec split" id="build"><div>${H(5,"What you’ll build")}<p class="big">${p.build}</p><p class="kneed"><b>All you need:</b> ${p.need}</p></div>
+<div><p class="snum">&nbsp;</p><h2>What you hand in</h2><ul class="handin">${p.handin.map(h=>`<li>${icon("check")}<span>${h}</span></li>`).join("")}</ul></div></section>
 ${open?`<section class="wsec apply-sec" id="apply" data-slug="${p.slug}"><p class="snum">Apply</p><h2>Apply for Problem ${p.no}</h2>
 <p class="apply-lead">About 3 minutes. Alone or as a team of up to 3: one person applies for the whole team. ${p.deadline?`Closes ${deadlineText(p.deadline)}.`:""}</p>
 <div class="jcard">${formHtml("apply",{project:p.title,slug:p.slug,agree:p.agree})}</div><p class="applied-already">Already applied? <a class="ilink" href="/team/">Open your team page</a></p></section>`:`<section class="wsec" id="apply"><h2>Applications are closed</h2><p class="big muted">Want to hear about the next round?</p><p><a class="btn btn-primary" href="/join/?wants=projects">Tell me about the next round</a></p></section>`}
+<section class="wsec" id="weeks">${H(6,"Your five weeks")}<ol class="weeks" data-draw>${p.weeks.map((w,k)=>`<li class="${k===4?"rev":""}${w[1]==="Check-in"?" chk":""}" style="--k:${k}"><span class="wk">${k===4?"Week 5":"Week "+(k+1)}</span><b>${w[0]}</b><small>${weekRange(k)}</small>${w[1]==="Check-in"?`<span class="flag">Check-in</span>`:""}</li>`).join("")}</ol>
+<p class="fnote">Kick-off ${dLong(ROUND.kickoff)}. Online, at times that suit your team.</p></section>
+<section class="wsec split" id="mentor"><div>${H(7,"Your mentor")}<div class="mcard">${p.mentor.photo?`<img src="${p.mentor.photo}" alt="${esc(p.mentor.name)}" width="120" height="120" loading="lazy">`:`<span class="mono" aria-hidden="true">${p.mentor.name.split(" ").map(w=>w[0]).join("")}</span>`}<div><b>${p.mentor.name}</b><span>${p.mentor.role}</span><p>${p.mentor.line}</p></div></div></div>
+<div id="rules">${H(8,"Rules")}<div class="rules"><p class="ag-t">${p.agree.title}<span>${p.agree.id}</span></p><p>${p.agree.text}</p>
+<p class="rules-more">Also: give ${p.commit}, attend the week 2 check-in and the week 5 review, and keep your code private, shared only with the mentor. Teams are up to 3 people; one person applies for the team and confirms everyone agrees.</p></div></div></section>
+<section class="wsec split" id="get"><div>${H(9,"What you get")}<ul class="handin">${ROUND.get.map(g=>`<li>${icon("check")}<span>${g}</span></li>`).join("")}</ul></div>
+<div><p class="snum">&nbsp;</p><h2>What this isn’t</h2><p class="big muted">${ROUND.isnt}</p></div></section>
 ${other?`<a class="other" href="${urlOf("p-"+other.slug)}"><span>Problem ${other.no}</span><b>${other.title}</b>${ARR}</a>`:""}
 <section class="wsec" id="faq"><h2>Questions</h2><div class="faq">${[...(p.faq||[]),...ROUND.faq].map(q=>`<details><summary>${q[0]}</summary><p>${rich(q[1])}</p></details>`).join("")}</div></section>
 </div>
@@ -618,6 +636,7 @@ function enhance(root){
   initJoin(root);
   $$("form.cform[data-form=apply]",root).forEach(f=>bindForm(f,{onDone:()=>{const s=f.dataset.slug;if(s)store.push("cef-applied",s)}}));
   initTeam(root);
+  bindKit(root);
   enhanceWinter(root);
 }
 /* keeps the email address and external-link labels correct everywhere, from one source */
@@ -647,6 +666,7 @@ function ldFor(tok,m){
   const person=(l,tag)=>({"@type":"Person",name:l.name,jobTitle:l.role||tag||l.tag||"Member",...(l.link?{sameAs:[l.link]}:{}),...(l.org?{worksFor:{"@type":"Organization",name:l.org}}:{}),...(l.photo?{image:abs(l.photo)}:{}),memberOf:{"@id":ORG_ID}});
   if(p)g.push({"@type":"ResearchProject",name:p.title,description:p.desc,url:m.url,parentOrganization:{"@id":ORG_ID},
     additionalProperty:[{"@type":"PropertyValue",name:"status",value:p.state},...(p.closes?[{"@type":"PropertyValue",name:"applicationDeadline",value:p.closes}]:[]),...(p.spots!=null?[{"@type":"PropertyValue",name:"openSpots",value:p.spots}]:[])]});
+  if(p&&p.faq)g.push({"@type":"FAQPage","@id":m.url+"#faq",mainEntity:[...p.faq,...ROUND.faq].map(q=>({"@type":"Question",name:q[0],acceptedAnswer:{"@type":"Answer",text:q[1]}}))});
   if(tok==="about")g.push({"@type":"FAQPage","@id":m.url+"#faq",mainEntity:FAQ.map(q=>({"@type":"Question",name:q[0],acceptedAnswer:{"@type":"Answer",text:q[1]}}))});
   if(tok==="research"&&PROBLEMS.length)g.push({"@type":"ItemList",name:"Research problem statements",itemListElement:PROBLEMS.map((q,k)=>({"@type":"ListItem",position:k+1,url:SITE+urlOf("p-"+q.slug),name:q.title}))});
   if(tok==="events"&&EVENTS.length)g.push({"@type":"ItemList",name:"Events",itemListElement:EVENTS.map((e,k)=>({"@type":"ListItem",position:k+1,item:{"@type":"Event",name:e.title,description:e.desc,startDate:e.iso,location:{"@type":"Place",name:e.loc},organizer:{"@id":ORG_ID}}}))});
@@ -838,7 +858,7 @@ function bindForm(f,{extra={},onDone}={}){
     send.disabled=true;$("span",send).textContent="Sending…";
     if(CONFIG.turnstileSiteKey&&!nots){   /* wait briefly for the invisible spam check to finish if someone was very quick */
       if(!tsEl.dataset.w){loadTurnstile(()=>tsRender(f))}
-      for(let i=0;i<40&&!tsEl.dataset.err&&!(window.turnstile&&tsEl.dataset.w&&turnstile.getResponse(tsEl.dataset.w));i++)await new Promise(r=>setTimeout(r,150));
+      for(let i=0;i<10&&!tsEl.dataset.err&&!(window.turnstile&&tsEl.dataset.w&&turnstile.getResponse(tsEl.dataset.w));i++)await new Promise(r=>setTimeout(r,150));
       if(window.turnstile&&tsEl.dataset.w)rec.ts=turnstile.getResponse(tsEl.dataset.w)||"";
     }
     try{

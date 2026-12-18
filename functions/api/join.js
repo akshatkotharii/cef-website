@@ -131,7 +131,12 @@ const MESSAGES = {
   closed: "This can’t be changed any more: the final deadline has passed. Write to " + SITE.email + " if you need help.",
 };
 
-async function handlePost({ request, env }) {
+const ALLOWED_ORIGINS = [SITE.url, "https://www.cleanenergyforum.in", "http://localhost:8080"];
+
+async function handlePost({ request, env, waitUntil }) {
+  /* only this website's own pages may send forms (blocks other sites posting on a visitor's behalf) */
+  const origin = request.headers.get("Origin");
+  if (origin && !ALLOWED_ORIGINS.includes(origin) && !/\.pages\.dev$/.test(new URL(origin).hostname)) return json({ ok: false, error: "Bad request" }, 403);
   if (!(request.headers.get("Content-Type") || "").includes("application/json")) return json({ ok: false, error: "Bad request" }, 415);
   const raw = await request.text();
   if (raw.length > 30000) return json({ ok: false, error: "Too large" }, 413);
@@ -233,6 +238,7 @@ async function handlePost({ request, env }) {
       id, key, problem: proj.short, project: proj.title, teamname: clean(d.teamname, 60), mates: v.mates,
       emailCols: ["Email", "Teammate 1 email", "Teammate 2 email"], otherSheets: Object.values(PROJECTS).filter(p => p !== proj).map(p => `${p.short} applications`),
       page: SITE.url + "/research/" + proj.slug + "/", welcome: true, info: welcomeInfo(proj, id, key, teamUrl),
+      sign: clean(d.sign, 100), signed: new Date().toISOString(), country, phone: clean(d.phone, 30), org: clean(d.org, 140),
     };
   } else if (!flagged) payload.ack = {
     subject: "Welcome to Clean Energy Forum",
@@ -240,6 +246,16 @@ async function handlePost({ request, env }) {
     text: FORMS[kind].done || "Thank you. We have your details.",
     steps: FORMS[kind].next || [], whatsapp: SITE.whatsapp, site: SITE.url, contact: SITE.email,
   };
+  /* Applications are saved first (fast), then the welcome emails, the alert and the signed agreement PDF are made
+     after the person already sees their ID. If that second step fails, it is retried once and the row stays saved. */
+  if (kind === "apply") {
+    payload.defer = true; payload.ip = request.headers.get("CF-Connecting-IP") || "";
+    const [err] = await send(payload);
+    if (err) return err;
+    const after = async () => { for (let i = 0; i < 2; i++) { const [e] = await send({ ...payload, defer: false, action: "after", ip: request.headers.get("CF-Connecting-IP") || "" }); if (!e) return; } };
+    if (typeof waitUntil === "function") waitUntil(after()); else await after();
+    return json({ ok: true, id, key });
+  }
   const [err] = await send(payload);
   if (err) return err;
   return json({ ok: true, ...(id ? { id, key } : {}) });

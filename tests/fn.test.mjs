@@ -25,13 +25,14 @@ await run("community ok", req(community), 200, () => { const b = sent(); ok(b.sh
 // applications
 const j1 = await run("solo apply", req(base), 200, () => {
   const b = sent();
-  ok(b.sheet === "Cool roofs applications" && b.action === "row", "tab per problem");
+  ok(b.sheet === "Cool roofs applications" && b.action === "after" && JSON.parse(calls[0].opt.body).action === "row" && JSON.parse(calls[0].opt.body).defer === true, "saved first, then emails in a second call");
+  ok(b.app.sign === "ravi  kumar" && b.app.signed && b.app.info.agree.text.length > 50, "signature and agreement for the PDF");
   ok(/^CR-[A-Z2-9]{4}$/.test(col(b, "Application ID")) && b.headers[0] === "Application ID", "application ID first");
   ok(col(b, "How are you applying?") === undefined && col(b, "Are you applying alone or as a team?") === "Just me" && col(b, "Team size") === "1" && col(b, "Teammate 1 email") === "", "solo team size 1");
-  ok(col(b, "Confidentiality agreement") === "Accepted (P01-CONF-v2)", "agreement version recorded");
+  ok(col(b, "Confidentiality agreement") === "Accepted (P01-CONF-v3)", "agreement version recorded");
   ok(col(b, "Type your full name to sign") === "ravi  kumar", "signature recorded");
   ok(col(b, "Source") === "qr", "source");
-  ok(b.app.info.agree.id === "P01-CONF-v2" && b.app.otherSheets[0] === "Clean air applications", "app info for sheet");
+  ok(b.app.info.agree.id === "P01-CONF-v3" && b.app.otherSheets[0] === "Clean air applications", "app info for sheet");
   ok(/^[a-z2-9]{20}$/.test(b.app.key) && b.app.welcome === true && !b.ack, "team key made, welcome on, no separate ack");
   ok(b.app.info.link === `https://cleanenergyforum.in/team/#${b.app.id}.${b.app.key}` && b.app.info.kickoff === "28 December 2026" && b.app.info.checkin === "10 January 2027" && b.app.info.final === "24 January 2027", "welcome info: link, dates");
 });
@@ -94,6 +95,9 @@ await run("team actions skip the spam check", req(ci, { TURNSTILE_SECRET: "k" })
 ok(new Set(Array.from({ length: 300 }, () => newKey())).size === 300 && /^[a-z2-9]{20}$/.test(newKey()), "keys are random");
 
 // shared protections
+{ calls = []; const r = await onRequest({ request: new Request("https://x/api/join", { method: "POST", headers: { "Content-Type": "application/json", Origin: "https://evil.example" }, body: JSON.stringify(base) }), env }); ok(r.status === 403 && calls.length === 0, "other websites can't post"); }
+{ calls = []; const r = await onRequest({ request: new Request("https://x/api/join", { method: "POST", headers: { "Content-Type": "application/json", Origin: "https://cleanenergyforum.in" }, body: JSON.stringify(base) }), env }); ok(r.status === 200, "our own site can"); }
+{ calls = []; let bg = null; const r = await onRequest({ request: new Request("https://x/api/join", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(base) }), env, waitUntil: p => { bg = p; } }); ok(r.status === 200 && bg, "answers after the save; emails carry on in the background"); await bg; ok(calls.length === 2, "background step ran"); }
 await run("unknown form", req({ ...community, kind: "hack" }), 400);
 await run("GET", req(null, {}, "GET"), 405);
 await run("content type", req("x", {}, "POST", "text/plain"), 415);
