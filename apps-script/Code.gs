@@ -49,6 +49,7 @@ function doPost(e) {
     if (d.action === "team_update") return out(teamUpdate(d));
     if (d.action === "checkin" || d.action === "submit") return out(teamForm(d));
     if (d.action === "link") return out(sendLinks(d));
+    if (d.action === "after") return out(afterApply(d));
     return out(handleRow(d));
   } catch (err) { return out({ ok: false, error: String(err) }); }
 }
@@ -119,7 +120,7 @@ function handleRow(d) {
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     var t = getTab(ss, String(d.sheet || "Other")); sh = t.sh;
-    var extra = app ? ["Team key", "Project page"] : [];
+    var extra = app ? ["Team key", "Project page", "Agreement PDF"] : [];
     var eh = ensureHeaders(sh, heads.concat(extra));
     if (app) {
       /* the same person applying twice, or already in someone else's team, or applying to both problems */
@@ -133,7 +134,12 @@ function handleRow(d) {
           notes.push("Also applied to " + o.replace(/ applications$/, "") + " as " + h.id); addNote(osh, h.row, "Also applied to " + String(d.sheet).replace(/ applications$/, "") + " as " + app.id);
         });
       });
-      if (!app.welcome) notes.push("Spam check failed: no welcome email sent. Check it, then use CEF > Resend team page link");
+      /* many applications from one network in an hour: still saved, but no automatic emails until you check */
+      if (d.ip) {
+        var cache = CacheService.getScriptCache(), ck = "ip:" + d.ip, n = Number(cache.get(ck) || 0) + 1;
+        cache.put(ck, String(n), 3600);
+        if (n > 30) { notes.push("Many applications from one network this hour: no emails sent. Check it, then use CEF > Resend"); cache.put("hold:" + app.id, "1", 3600); }
+      }
     }
     var have = eh.have, row = have.map(function (h) {
       if (h === "Submitted") return new Date();
@@ -147,16 +153,63 @@ function handleRow(d) {
     if (t.isNew || eh.added) formatTab(sh);
   } finally { lock.releaseLock(); }
 
-  if (app) {
+  if (app && d.defer) return { ok: true, id: app.id };   /* emails and the PDF follow in a second call ("after") */
+  if (app) return afterApply(d, rowNo, sh, notes);
+  alertTeam(ss, d, notes);
+  if (prop("AUTO_REPLY") === "on" && d.ack) sendAck(d.email, d.ack);
+  return { ok: true, id: "" };
+}
+
+/* after an application is saved: signed agreement PDF, team alert, welcome emails. Never runs twice for one ID. */
+function afterApply(d, rowNo, sh, notes) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet(), app = d.app, cache = CacheService.getScriptCache();
+  if (!app || cache.get("after:" + app.id)) return { ok: true };
+  cache.put("after:" + app.id, "1", 21600);
+  if (!sh) { var a = findApp(ss, d.sheet, app.id); if (!a) return { ok: false, error: "row not found" }; sh = a.sh; rowNo = a.row; notes = String(a.g("Notes") || "").split("; ").filter(String); }
+  var pdf = agreementPdf(d);
+  if (pdf) { var pc = col(headersOf(sh), "Agreement PDF"); if (pc) sh.getRange(rowNo, pc).setValue(pdf); }
+  var held = !!cache.get("hold:" + app.id);
+  {
     var team = { lead: { name: d.name, email: d.email }, mates: app.mates || [], teamname: app.teamname };
     var pairs = (d.pairs || []).concat([["Team", teamLines(team)]]);
+    if (pdf) pairs.push(["Signed agreement (PDF)", pdf]);
     alertTeam(ss, { sheet: d.sheet, title: d.title, name: d.name, email: d.email, pairs: pairs }, notes);
-    if (app.welcome) { welcomeAll(team, app.info, null); logEmail(sh, rowNo, "welcome"); }
-  } else {
-    alertTeam(ss, d, notes);
-    if (prop("AUTO_REPLY") === "on" && d.ack) sendAck(d.email, d.ack);
+    if (app.welcome && !held) { welcomeAll(team, app.info, null); logEmail(sh, rowNo, "welcome"); }
   }
-  return { ok: true, id: app ? app.id : "" };
+  return { ok: true, id: app.id };
+}
+
+/* ───────────── signed agreement PDF ───────────── */
+/* One PDF per application, saved to Drive: the agreement text, who signed, the typed signature and the time (IST).
+   Folder: "Signed agreements folder link" in Settings, or a folder called "CEF signed agreements" made in your Drive. */
+function agreementFolder() {
+  var url = String(settings()["Signed agreements folder link"] || ""), m = /[-\w]{25,}/.exec(url);
+  if (m) { try { return DriveApp.getFolderById(m[0]); } catch (e) { } }
+  var it = DriveApp.getFoldersByName("CEF signed agreements");
+  return it.hasNext() ? it.next() : DriveApp.createFolder("CEF signed agreements");
+}
+function agreementPdf(d) {
+  var app = d.app, ag = app && app.info && app.info.agree; if (!ag) return "";
+  try {
+    var when = Utilities.formatDate(app.signed ? new Date(app.signed) : new Date(), "Asia/Kolkata", "d MMMM yyyy, h:mm:ss a") + " IST";
+    var mates = (app.mates || []).map(function (m) { return "<tr><td>" + esc(m.name) + "</td><td>" + esc(m.email) + "</td><td>Teammate. Agreement confirmed by the applicant on their behalf; sent a copy by email.</td></tr>"; }).join("");
+    var site = (app.info && app.info.site) || "https://cleanenergyforum.in";
+    var html = '<html><head><meta charset="utf-8"><style>body{font-family:Arial,Helvetica,sans-serif;color:#1a1a1a;font-size:12pt;line-height:1.5;margin:36px}' +
+      'h1{font-size:20pt;margin:0 0 4px}.sub{color:#555;margin:0 0 22px}.bar{border-top:4px solid ' + GREEN + ';margin:0 0 20px}' +
+      'table{border-collapse:collapse;width:100%;margin:8px 0 18px}td,th{border:1px solid #ccc;padding:7px 9px;text-align:left;vertical-align:top;font-size:11pt}th{background:#F1F0EC;width:32%}' +
+      '.text{border-left:4px solid ' + GREEN + ';background:#F7F6F2;padding:14px 16px;margin:10px 0 22px}.sig{font-family:"Brush Script MT",cursive;font-size:22pt;margin:6px 0 0}.small{color:#666;font-size:9.5pt}</style></head><body>' +
+      '<div class="bar"></div><img src="' + esc(site) + '/img/clean-energy-forum-logo-512.png" width="60" height="60" alt=""><h1>' + esc(ag.title) + "</h1>" +
+      '<p class="sub">Clean Energy Forum, powered by IVCCE &middot; ' + esc(app.problem) + ": " + esc(app.project) + "</p>" +
+      "<table><tr><th>Application ID</th><td>" + esc(app.id) + "</td></tr><tr><th>Agreement version</th><td>" + esc(ag.id) + "</td></tr>" +
+      "<tr><th>Signed by</th><td>" + esc(d.name) + " (" + esc(d.email) + ")</td></tr>" + (app.org ? "<tr><th>College or organisation</th><td>" + esc(app.org) + "</td></tr>" : "") +
+      "<tr><th>Date and time</th><td>" + esc(when) + "</td></tr>" + (app.teamname ? "<tr><th>Team</th><td>" + esc(app.teamname) + "</td></tr>" : "") + "</table>" +
+      "<h3>Agreement</h3><div class=\"text\">" + esc(ag.text) + "</div>" +
+      "<h3>Signature</h3><p>The applicant ticked “I have read and agree” and typed their full name as a signature:</p><p class=\"sig\">" + esc(app.sign || d.name) + "</p><p>" + esc(d.name) + " &middot; " + esc(when) + "</p>" +
+      (mates ? "<h3>Teammates</h3><table><tr><th>Name</th><th>Email</th><th>Status</th></tr>" + mates + "</table>" : "") +
+      '<p class="small">Submitted through ' + esc(String(site).replace(/^https?:\/\//, "")) + (app.country ? " from " + esc(app.country) : "") + ". This record was created automatically when the application was sent.</p></body></html>";
+    var blob = Utilities.newBlob(html, "text/html", "agreement.html").getAs("application/pdf").setName(ag.id + " " + app.id + " " + String(d.name).replace(/[^\w\s.-]/g, "") + ".pdf");
+    return agreementFolder().createFile(blob).getUrl();
+  } catch (e) { mailFailed("(Drive)", "Agreement PDF for " + app.id, e); return ""; }
 }
 
 /* ───────────── team pages ───────────── */
@@ -472,6 +525,7 @@ var DEFAULT_SETTINGS = [
   ["WhatsApp group link", ""],
   ["Cool roofs data folder link", ""],
   ["Clean air data folder link", ""],
+  ["Signed agreements folder link", ""],
   ["Website", "https://cleanenergyforum.in"]];
 var DEFAULT_TEMPLATES = [
   ["checkin", "Week 2 check-in: {problem} ({id})",

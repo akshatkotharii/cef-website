@@ -76,10 +76,10 @@ const ROUND={
 const PROBLEMS=[
 {slug:"cool-roofs",code:"CR",no:"01",short:"Cool roofs",title:"6,000 cool roofs. Are they really there?",cat:"Research",status:"Open",
  deadline:ROUND.deadline,closes:"2026-12-23",commit:"a few hours a week for 4 weeks",
- desc:"Use free satellite images to check whether new buildings in Hyderabad really have cool roofs.",
+ desc:"Use free satellite images to check whether new buildings in a big Indian city really have cool roofs.",
  hero:"Start from a map point. Find the buildings, measure their roofs, and check from space whether they reflect the sun.",
  chips:["4 weeks","Solo or up to 3","Online","Everyone who applies takes part"],visual:"roofs",poster:"",
- problem:["Since 2023, Telangana requires cool roofs on large new buildings.","Thousands of buildings were approved, each logged as one map point with its plot size.","Nobody has checked from space whether those roofs were actually built cool."],
+ problem:["Since 2023, one Indian state has required cool roofs on large new buildings.","Thousands of buildings were approved, each logged as one map point with its plot size.","Nobody has checked from space whether those roofs were actually built cool."],
  allCode:"It’s all code. You write the program; nobody checks thousands of roofs by hand, or even 20.",
  flow:[["pin","Map point"],["scan","Find the buildings"],["ruler","Measure roof area"],["sun","Measure albedo"]],
  build:"A program, tested on 20 real sites, that finds the buildings at each point, measures their roof area, estimates how much sunlight the roofs reflect, and says how confident it is.",
@@ -107,8 +107,8 @@ const PROBLEMS=[
   ask:"Stuck? Ask an AI tool to explain a step, then ask it to help you write the code. Never paste the data itself into it."},
  faq:[
   ["Do I have to check thousands of roofs by hand?","No. You write code; the program does the checking. You test it on 20 sites."],
-  ["Why Telangana?","In 2023 Telangana became the first Indian state with a cool roof policy. Cool roofs are required for government and commercial buildings and for larger housing plots. The data is a list of approved buildings, so you’re checking how the policy plays out on the ground."],
-  ["Where does the data come from, and how do I get it?","It’s a confidential list of approved building sites in and around Hyderabad, shared through IVCCE. Each row has a map point, the plot area and the built-up area. At kick-off we give every team member view access to a Google Drive folder, using the email you applied with. The link is on your team page. It only opens for the people on your team, so don’t forward it."],
+  ["Which state is it?","We don’t name it publicly, because the data is confidential. It’s an Indian state that made cool roofs a rule for government and commercial buildings and for larger housing plots. You’ll know more once you have the data."],
+  ["Where does the data come from, and how do I get it?","It’s a confidential list of approved building sites in one Indian city, shared through IVCCE. Each row has a map point, the plot area and the built-up area. At kick-off we give every team member view access to a Google Drive folder, using the email you applied with. The link is on your team page. It only opens for the people on your team, so don’t forward it."],
   ["What exactly is confidential?","The sites, their coordinates, the images, and any results you produce from them. You can’t share or publish them, or say where the data came from."],
   ["Can I use ChatGPT or other AI tools?","Yes, for help with code and ideas. But never paste or upload the coordinates, images or results into an AI tool that keeps your data. If you’re not sure, ask us first."],
   ["Can I put my code on GitHub?","Only in a private repository, shared with the mentor. Never in a public one."],

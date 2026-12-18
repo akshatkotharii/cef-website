@@ -666,6 +666,7 @@ function ldFor(tok,m){
   const person=(l,tag)=>({"@type":"Person",name:l.name,jobTitle:l.role||tag||l.tag||"Member",...(l.link?{sameAs:[l.link]}:{}),...(l.org?{worksFor:{"@type":"Organization",name:l.org}}:{}),...(l.photo?{image:abs(l.photo)}:{}),memberOf:{"@id":ORG_ID}});
   if(p)g.push({"@type":"ResearchProject",name:p.title,description:p.desc,url:m.url,parentOrganization:{"@id":ORG_ID},
     additionalProperty:[{"@type":"PropertyValue",name:"status",value:p.state},...(p.closes?[{"@type":"PropertyValue",name:"applicationDeadline",value:p.closes}]:[]),...(p.spots!=null?[{"@type":"PropertyValue",name:"openSpots",value:p.spots}]:[])]});
+  if(p&&p.faq)g.push({"@type":"FAQPage","@id":m.url+"#faq",mainEntity:[...p.faq,...ROUND.faq].map(q=>({"@type":"Question",name:q[0],acceptedAnswer:{"@type":"Answer",text:q[1]}}))});
   if(tok==="about")g.push({"@type":"FAQPage","@id":m.url+"#faq",mainEntity:FAQ.map(q=>({"@type":"Question",name:q[0],acceptedAnswer:{"@type":"Answer",text:q[1]}}))});
   if(tok==="research"&&PROBLEMS.length)g.push({"@type":"ItemList",name:"Research problem statements",itemListElement:PROBLEMS.map((q,k)=>({"@type":"ListItem",position:k+1,url:SITE+urlOf("p-"+q.slug),name:q.title}))});
   if(tok==="events"&&EVENTS.length)g.push({"@type":"ItemList",name:"Events",itemListElement:EVENTS.map((e,k)=>({"@type":"ListItem",position:k+1,item:{"@type":"Event",name:e.title,description:e.desc,startDate:e.iso,location:{"@type":"Place",name:e.loc},organizer:{"@id":ORG_ID}}}))});
@@ -857,7 +858,7 @@ function bindForm(f,{extra={},onDone}={}){
     send.disabled=true;$("span",send).textContent="Sending…";
     if(CONFIG.turnstileSiteKey&&!nots){   /* wait briefly for the invisible spam check to finish if someone was very quick */
       if(!tsEl.dataset.w){loadTurnstile(()=>tsRender(f))}
-      for(let i=0;i<40&&!tsEl.dataset.err&&!(window.turnstile&&tsEl.dataset.w&&turnstile.getResponse(tsEl.dataset.w));i++)await new Promise(r=>setTimeout(r,150));
+      for(let i=0;i<10&&!tsEl.dataset.err&&!(window.turnstile&&tsEl.dataset.w&&turnstile.getResponse(tsEl.dataset.w));i++)await new Promise(r=>setTimeout(r,150));
       if(window.turnstile&&tsEl.dataset.w)rec.ts=turnstile.getResponse(tsEl.dataset.w)||"";
     }
     try{
