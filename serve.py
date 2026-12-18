@@ -3,7 +3,7 @@ root,port=sys.argv[1],int(sys.argv[2])
 import json as _j
 KEY="abcdefghijkmnpqrstu2"
 TEAM={"id":"CR-TEST","key":KEY,"teamname":"Roof Rats","lead":{"name":"Asha Rao","email":"asha@example.com"},"mates":[{"name":"Dev Shah","email":"dev@example.com"}],
-      "dataLink":"","whatsapp":"","checkin":None,"submission":None,"slug":"cool-roofs","short":"Cool roofs","title":"6,000 cool roofs. Are they really there?","privateRepo":True}
+      "dataLink":"","whatsapp":"","checkin":None,"submission":None,"slug":"cool-roofs","short":"Cool roofs","title":"6,000 cool roofs. Are they really there?","privateRepo":True,"needsResults":True,"needsBot":False}
 def mock(body,fail):
     if fail:return b'{"ok":false,"error":"x"}',502
     d=_j.loads(body or b"{}");k=d.get("kind","")
@@ -16,7 +16,7 @@ def mock(body,fail):
         elif not(k=="team" and d.get("login") in [TEAM["lead"]["email"]]+[m["email"] for m in TEAM["mates"]]):return bad("That application ID and email don’t match.")
         if k=="teamedit":TEAM["mates"]=[{"name":m["name"],"email":m["email"]} for m in d.get("mates",[])];TEAM["teamname"]=d.get("teamname","")
         if k=="checkin":TEAM["checkin"]={"Submitted":"3 Jan 2027, 6:00 pm","Times sent":(TEAM["checkin"] or {}).get("Times sent",0)+1,"What have you done so far?":d.get("done",""),"What will you do next?":d.get("next",""),"Anything you’re stuck on, or want to ask the mentor?":d.get("stuck",""),"Link to your work so far":d.get("link","")}
-        if k=="submit":TEAM["submission"]={"Submitted":"17 Jan 2027, 9:00 pm","Times sent":1,"Link to your code":d.get("repo",""),"My code is in a private repository, shared only with the mentor.":"Yes" if d.get("private") else "No","Link to your 2-page write-up":d.get("writeup",""),"Link to your 3-minute demo video":d.get("video",""),"Anything the mentor should know?":d.get("notes","")}
+        if k=="submit":TEAM["submission"]={"Submitted":"17 Jan 2027, 9:00 pm","Times sent":1,"Link to your code":d.get("repo",""),"My code is private (a private repository or Drive folder) and shared only with the mentor. None of the data is anywhere public.":"Yes" if d.get("private") else "No","Link to your PDF report":d.get("report",""),"Link to your results table":d.get("results",""),"Link to your 3-minute demo video":d.get("video",""),"Anything the mentor should know?":d.get("notes","")}
         return (_j.dumps({"ok":True,"team":TEAM}).encode() if k=="team" else b'{"ok":true}'),200
     return b'{"ok":true}',200
 class H(http.server.SimpleHTTPRequestHandler):

@@ -24,10 +24,10 @@ with sync_playwright() as p:
         ctx = b.new_context(viewport={"width": w, "height": 860}); pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
         pg.goto(B + "/research/?ref=whatsapp"); pg.wait_for_timeout(1500)
         ok(pg.locator(".pcard").count() == 2 and "Applications close in" in pg.inner_text(".rbanner .cdown"), f"{w} research: two cards and a live countdown")
-        ok(pg.locator(".steps5 li").count() == 5 and "Nothing is guaranteed" in pg.inner_text(".honest"), f"{w} research: 5 steps and the honest line")
+        ok(pg.locator(".steps5 li").count() == 5 and "not a test or a selection" in pg.inner_text(".honest"), f"{w} research: 5 steps and the honest line")
         pg.click('.pcard[href="/research/cool-roofs/"]'); pg.wait_for_timeout(1300)
         ok("/research/cool-roofs/" in pg.url and pg.locator(".art-roofs").count() >= 1, f"{w} card opens the problem page")
-        ok(pg.locator(".wsec").count() >= 9 and pg.locator(".weeks li").count() == 5 and pg.locator(".faq details").count() == 17, f"{w} all sections, 5 weeks, 17 FAQs (7 for this problem + 10 common)")
+        ok(pg.locator(".wsec").count() >= 9 and pg.locator(".weeks li").count() == 5 and pg.locator(".faq details").count() == 19, f"{w} all sections, 5 weeks, 19 FAQs (7 for this problem + 12 common)")
         ok("What exactly is confidential?" in pg.inner_text(".faq") and pg.evaluate("document.querySelector('.wbody').lastElementChild.id") == "faq", f"{w} problem 01 FAQs, last on the page")
         if w < 900:
             pg.evaluate("scrollTo(0,1800)"); pg.wait_for_timeout(700)
@@ -35,7 +35,7 @@ with sync_playwright() as p:
             pg.click(".sticky-apply"); pg.wait_for_timeout(1200)
             ok("show" not in (pg.get_attribute(".sticky-apply", "class") or ""), f"{w} sticky Apply hides at the form")
         pg.goto(B + "/research/cool-roofs/#apply"); pg.wait_for_timeout(900)
-        ok(pg.locator("#f-apply .agreebox").count() == 1 and "P01-CONF-v1" in pg.inner_text("#f-apply .agreebox"), f"{w} confidentiality box in the form")
+        ok(pg.locator("#f-apply .agreebox").count() == 1 and "P01-CONF-v2" in pg.inner_text("#f-apply .agreebox"), f"{w} confidentiality box in the form")
         ok(pg.locator("#f-apply .reqnote").count() == 1 and pg.locator("#f-apply [data-f=name] .req").count() == 1 and pg.locator("#f-apply [data-f=why] .req").count() == 0 and "Optional" in pg.inner_text("#f-apply [data-f=why]"), f"{w} required fields starred, why is optional")
         pg.click("#f-apply .fsubmit"); pg.wait_for_timeout(300)
         bad = pg.locator("#f-apply .fld.bad").count(); ok(bad >= 10, f"{w} empty form shows errors ({bad})")
@@ -64,12 +64,12 @@ with sync_playwright() as p:
         ok(L["kind"] == "apply" and L["slug"] == "cool-roofs" and L["team"] == "team" and len(L["mates"]) == 2 and L["leader"] is True and L["agree"] is True and L["sign"] == "ravi kumar" and L["python"] == "bit" and L["ref"] == "whatsapp", f"{w} payload complete ({sorted(L)[:4]}...)")
         # clean air: consent box instead of confidentiality, no private repo later
         pg.goto(B + "/research/clean-air/#apply"); pg.wait_for_timeout(900)
-        ok("P02-DATA-v1" in pg.inner_text("#f-apply .agreebox") and pg.input_value("#apply-name") == "Ravi Kumar", f"{w} clean air consent box, details remembered")
+        ok("P02-CONF-v2" in pg.inner_text("#f-apply .agreebox") and pg.input_value("#apply-name") == "Ravi Kumar", f"{w} clean air consent box, details remembered")
         ok(pg.locator(".stats .stat").count() == 2, f"{w} clean air 88% vs 33% stats")
         # team page: remembered on this device after applying
         pg.goto(B + "/team/"); pg.wait_for_timeout(1500)
         ok(pg.is_visible(".tdash .thead") and "CR-TEST" in pg.inner_text(".thead") and pg.locator(".tmembers li").count() >= 1, f"{w} team page opens straight after applying")
-        ok(pg.is_visible("#t-submit [data-f=private]") and "data link here" in pg.inner_text(".tdata"), f"{w} problem 01 team page: private-repo tick and data placeholder")
+        ok(pg.is_visible("#t-submit [data-f=private]") and "At kick-off" in pg.inner_text(".tdata"), f"{w} problem 01 team page: private-repo tick and data placeholder")
         # sign out, wrong email, then sign in with ID + email
         pg.click(".tout"); pg.wait_for_timeout(300)
         ok(pg.is_visible(".tlogin") and not pg.is_visible(".tdash"), f"{w} sign out shows sign in")
@@ -89,7 +89,7 @@ with sync_playwright() as p:
         pg.click("#f-teamedit .fsubmit"); pg.wait_for_timeout(1500)
         ok("Meera Iyer" in pg.inner_text(".tmembers") and pg.locator(".tmembers li").count() == 2, f"{w} team changed")
         # final submission needs the private-repo tick
-        pg.fill("#submit-repo", "https://github.com/x/y"); pg.fill("#submit-writeup", "https://docs.google.com/x"); pg.fill("#submit-video", "https://youtu.be/x"); pg.uncheck("#submit-private"); pg.wait_for_timeout(2600)
+        pg.fill("#submit-repo", "https://github.com/x/y"); pg.fill("#submit-report", "https://drive.google.com/r.pdf"); pg.fill("#submit-results", "https://docs.google.com/s"); pg.fill("#submit-video", "https://youtu.be/x"); pg.uncheck("#submit-private"); pg.wait_for_timeout(2600)
         pg.click("#f-submit .fsubmit"); pg.wait_for_timeout(400)
         ok(pg.is_visible("#f-submit [data-f=private] .ferr"), f"{w} private repo tick required")
         pg.check("#submit-private"); pg.click("#f-submit .fsubmit"); pg.wait_for_timeout(1500)

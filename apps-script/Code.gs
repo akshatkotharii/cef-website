@@ -10,8 +10,10 @@
    Everyone who applies is accepted. Each member gets a welcome email straight away with the private
    link to the team's page (application ID + a secret "Team key", saved in the application row).
    To take a team out, set its Status to Withdrawn: its team page then stops working.
-   To share Problem 01 data with a team, paste the link into its "Private data link" cell:
-   it shows up on the team page.
+   Data (both problems are confidential): put each dataset in its own Google Drive folder, paste the folder links
+   into the Settings tab, then use CEF > Give data access to all teams at kick-off. Every member of every Accepted
+   team gets view access with the email they applied with, and the link shows on their team page. Teammates added
+   later get access straight away; removed or withdrawn members lose it.
 
    Script properties (Project Settings > Script properties):
      SECRET        the same text as SHEET_SECRET in Cloudflare            (required)
@@ -25,7 +27,7 @@
 
 var STATUS = ["New", "Accepted", "Contacted", "Done", "Withdrawn"];
 var STATUS_COLOURS = { "New": "#E8F0FE", "Accepted": "#E6F4EA", "Contacted": "#FEF7E0", "Done": "#F1F3F4", "Withdrawn": "#FCE8E6" };
-var APP_BASE = ["Submitted", "Status", "Notes", "Emails sent", "Private data link", "Check-in", "Final submission", "Team key"];
+var APP_BASE = ["Submitted", "Status", "Notes", "Emails sent", "Data access", "Check-in", "Final submission", "Team key"];
 var EMAIL_COLS = ["Email", "Teammate 1 email", "Teammate 2 email"];
 var GREEN = "#13623C";
 var LONG = /why|something|note|agreement|link|about|details|problem or idea|anything|done so far|next|stuck/i;
@@ -213,7 +215,7 @@ function teamLoad(d) {
   var a = x.a, t = teamOf(a), set = settings();
   return { ok: true, team: {
     id: d.id, key: a.g("Team key"), teamname: t.teamname, lead: t.lead, mates: t.mates,
-    dataLink: a.g("Private data link"), whatsapp: set["WhatsApp group link"] || "",
+    dataLink: a.g("Data access") ? (a.g("Private data link") || set[dataKey(d.sheet)] || "") : "", whatsapp: set["WhatsApp group link"] || "",
     checkin: latest(x.ss, "Check-ins", d.id), submission: latest(x.ss, "Submissions", d.id) } };
 }
 
@@ -242,6 +244,11 @@ function teamUpdate(d) {
   var summary = (added.length ? "Added: " + added.map(function (m) { return m.name; }).join(", ") + ". " : "") + (removed.length ? "Removed: " + removed.map(function (m) { return m.name; }).join(", ") + ". " : "") + (before.teamname !== after.teamname ? "Team name: " + (after.teamname || "none") + "." : "");
   addNote(a.sh, a.row, "Team changed " + stamp() + ": " + (summary.trim() || "no change"));
   if (added.length) welcomeAll(after, d.info, added);
+  /* keep data access in step with the team, once it has been given */
+  if (a.g("Data access")) {
+    var folder = dataFolder(d.sheet);
+    if (folder) { added.forEach(function (m) { grant(folder, m.email); }); removed.forEach(function (m) { revoke(folder, m.email); }); }
+  }
   removed.forEach(function (m) { sendMail(m.email, "You’ve been taken off a team for " + d.info.problem + " (" + d.id + ")", "<p>Hi " + esc(first(m.name)) + ",</p><p>Your team for <b>" + esc(d.info.problem) + "</b> has changed, and you’re no longer on it. The team page link you had won’t show you the team any more.</p><p>If that’s a mistake, talk to " + esc(before.lead.name) + " or reply to this email. You’re welcome to apply again on your own while applications are open.</p>", d.info.site); });
   if (summary) kept.forEach(function (m) { sendMail(m.email, "Your team changed: " + d.info.problem + " (" + d.id + ")", "<p>Hi " + esc(first(m.name)) + ",</p><p>Your team for <b>" + esc(d.info.problem) + "</b> was just changed on the team page. " + esc(summary) + "</p><p><b>Your team now</b><br>" + esc(teamLines(after)).replace(/\n/g, "<br>") + "</p>" + button(d.info.link, "Open your team page") + "<p>If you didn’t expect this, reply to this email.</p>", d.info.site); });
   logEmail(a.sh, a.row, "team change");
@@ -315,17 +322,33 @@ function alertTeam(ss, d, notes) {
   } catch (err) { mailFailed(to, "[CEF " + tab + "]", err); }
 }
 function table(pairs) {
-  return '<table cellpadding="6" style="border-collapse:collapse;width:100%">' + (pairs || []).map(function (x) {
-    return '<tr><td style="color:#666;vertical-align:top;width:34%;border-top:1px solid #eee">' + esc(x[0]) + '</td><td style="white-space:pre-wrap;border-top:1px solid #eee">' + esc(x[1]) + "</td></tr>";
+  return '<table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse;width:100%;font-size:14px">' + (pairs || []).map(function (x) {
+    return '<tr><td style="color:#6B6B6B;vertical-align:top;width:36%;padding:9px 12px 9px 0;border-top:1px solid #ECEAE4">' + esc(x[0]) + '</td><td style="white-space:pre-wrap;padding:9px 0;border-top:1px solid #ECEAE4;color:#1A1A1A">' + esc(x[1]) + "</td></tr>";
   }).join("") + "</table>";
 }
 function button(href, label) {
-  return '<p style="margin:20px 0"><a href="' + esc(href) + '" style="background:' + GREEN + ';color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:bold;display:inline-block">' + esc(label) + "</a></p>";
+  return '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:22px 0"><tr><td style="background:' + GREEN + ';border-radius:999px"><a href="' + esc(href) + '" style="display:inline-block;padding:13px 26px;color:#ffffff;font-weight:bold;font-size:15px;text-decoration:none;border-radius:999px">' + esc(label) + " &rarr;</a></td></tr></table>";
 }
+/* a labelled block inside an email, e.g. "Your team" or "Dates" */
+function section(title, inner) {
+  return '<div style="margin:22px 0 0"><p style="margin:0 0 8px;font-size:12px;font-weight:bold;letter-spacing:.08em;text-transform:uppercase;color:' + GREEN + '">' + esc(title) + "</p>" + inner + "</div>";
+}
+function idBox(id) {
+  return '<div style="margin:18px 0;padding:16px 18px;border:2px dashed ' + GREEN + ';border-radius:14px;background:#F2F8F4"><p style="margin:0;font-size:12px;font-weight:bold;letter-spacing:.08em;text-transform:uppercase;color:' + GREEN + '">Your application ID</p><p style="margin:6px 0 0;font-size:28px;font-weight:800;letter-spacing:.08em;color:#111">' + esc(id) + "</p></div>";
+}
+/* every email: logo header, white card, footer */
 function wrap(inner, site) {
   site = site || "https://cleanenergyforum.in";
-  return '<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#222;max-width:560px">' + inner +
-    '<p style="margin-top:22px">Clean Energy Forum<br><a href="' + esc(site) + '" style="color:' + GREEN + '">' + esc(String(site).replace(/^https?:\/\//, "")) + "</a></p></div>";
+  var host = String(site).replace(/^https?:\/\//, "");
+  return '<div style="margin:0;padding:24px 12px;background:#F1F0EC">' +
+    '<table role="presentation" cellpadding="0" cellspacing="0" align="center" style="width:100%;max-width:600px;margin:0 auto;border-collapse:collapse">' +
+    '<tr><td style="background:' + GREEN + ';padding:20px 28px;border-radius:16px 16px 0 0">' +
+    '<table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="background:#ffffff;border-radius:10px;padding:6px"><img src="' + esc(site) + '/img/clean-energy-forum-logo-512.png" width="44" height="44" alt="Clean Energy Forum" style="display:block;border:0"></td>' +
+    '<td style="padding-left:14px;font-family:Arial,Helvetica,sans-serif;color:#ffffff"><div style="font-size:17px;font-weight:bold">Clean Energy Forum</div><div style="font-size:12px;opacity:.85">Powered by IVCCE</div></td></tr></table></td></tr>' +
+    '<tr><td style="background:#ffffff;padding:28px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#222;border-radius:0 0 16px 16px">' + inner +
+    '<p style="margin:26px 0 0;color:#444">Clean Energy Forum</p></td></tr>' +
+    '<tr><td style="padding:16px 8px;text-align:center;font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#777">' +
+    '<a href="' + esc(site) + '" style="color:' + GREEN + ';text-decoration:none">' + esc(host) + "</a> &middot; Questions? Reply to this email.</td></tr></table></div>";
 }
 function sendMail(to, subject, inner, site) {
   var o = { to: to, name: "Clean Energy Forum", subject: subject, htmlBody: wrap(inner, site) };
@@ -344,7 +367,7 @@ function mailFailed(to, subject, err) {
   } catch (e) { }
 }
 function agreementBlock(a) {
-  return a ? '<div style="margin:18px 0;padding:14px 16px;border-left:4px solid ' + GREEN + ';background:#F1F0EC"><b>' + esc(a.title) + " (" + esc(a.id) + ")</b><br>" + esc(a.text) + "</div>" : "";
+  return a ? '<div style="margin:10px 0 0;padding:14px 16px;border-left:4px solid ' + GREEN + ';background:#F7F6F2;border-radius:0 10px 10px 0;font-size:14px"><b>' + esc(a.title) + '</b> <span style="color:#888">(' + esc(a.id) + ")</span><br>" + esc(a.text) + "</div>" : "";
 }
 /* the welcome email: to everyone on the team, or only to "only" (new members added later) */
 function welcomeAll(team, info, only) {
@@ -352,22 +375,21 @@ function welcomeAll(team, info, only) {
   var people = only || [team.lead].concat(team.mates);
   people.forEach(function (m) {
     var isLead = m.email === team.lead.email;
-    var inner = "<p>Hi " + esc(first(m.name)) + ",</p>" +
-      "<p>You’re in! " + (isLead ? "You’ve" : esc(team.lead.name) + " has") + " signed up " + (isLead && !team.mates.length ? "" : (team.teamname ? "team <b>" + esc(team.teamname) + "</b> " : "your team ")) +
-      "for <b>" + esc(info.problem) + "</b>: " + esc(info.project) + "</p>" +
-      "<p>Your application ID is <b>" + esc(info.id) + "</b>.</p>" +
-      "<p>Your team page is where you see your team, change teammates, do the week 2 check-in and hand in your final work. It’s private to your team, so don’t share the link.</p>" +
+    var dates = table([["Kick-off", info.kickoff], ["Week 2 check-in due", info.checkin], ["Final submission due", info.final], ["Review", "Week of " + info.review]]);
+    var inner = '<h1 style="margin:0 0 6px;font-size:24px;line-height:1.25;color:#111">You’re in, ' + esc(first(m.name)) + ".</h1>" +
+      '<p style="margin:0;color:#444">' + (isLead ? "You’ve" : esc(team.lead.name) + " has") + " signed " + (isLead && !team.mates.length ? "up" : (team.teamname ? "team <b>" + esc(team.teamname) + "</b>" : "your team") + " up") +
+      " for <b>" + esc(info.problem) + "</b>: " + esc(info.project) + "</p>" + idBox(info.id) +
+      "<p style=\"margin:0\">Your team page is where you see your team, change teammates, do the week 2 check-in and hand in your work. Sign in with the button below, or with your application ID and this email.</p>" +
       button(info.link, "Open your team page") +
-      (team.mates.length ? "<p><b>Your team</b><br>" + esc(teamLines(team)).replace(/\n/g, "<br>") + "</p>" : "") +
-      "<p><b>Dates</b><br>Kick-off: " + esc(info.kickoff) + "<br>Week 2 check-in due: " + esc(info.checkin) + "<br>Final submission due: " + esc(info.final) + "<br>Review: week of " + esc(info.review) + "</p>" +
-      (info.mentor ? "<p>Your mentor is " + esc(info.mentor) + ".</p>" : "") +
-      (info.data ? "<p>" + esc(info.data) + "</p>" : "") +
-      (wa ? '<p><a href="' + esc(wa) + '" style="color:' + GREEN + ';font-weight:bold">Join the participants’ WhatsApp group</a></p>' : "<p>We’ll send the participants’ WhatsApp group link before kick-off.</p>") +
-      (info.starter ? '<p>To get ready: <a href="' + esc(info.starter) + '" style="color:' + GREEN + '">a short starter</a>.</p>' : "") +
-      (isLead ? "<p>For your records, this is what you agreed to:</p>" : "<p>" + esc(team.lead.name) + " confirmed that you’ve read the rules and agree to them. Please read them now:</p>") +
-      agreementBlock(info.agree) +
-      '<p>Full rules and FAQs: <a href="' + esc(info.page) + '" style="color:' + GREEN + '">' + esc(info.page) + "</a></p>" +
-      (isLead ? "" : "<p><b>If you didn’t agree to join, or you don’t agree with these rules, reply to this email</b> and we’ll take you off the team.</p>");
+      (team.mates.length ? section("Your team", esc(teamLines(team)).replace(/\n/g, "<br>")) : "") +
+      section("Dates", dates) +
+      section("What happens next", "<ol style=\"margin:0;padding-left:20px\"><li>At kick-off you get view access to the confidential data, with this email address. The link appears on your team page.</li><li>Build for 4 weeks. Send a short check-in from your team page in week 2.</li><li>By the end of week 4, hand in a PDF report, your code and a 3-minute video on your team page.</li><li>Present to the mentor in week 5.</li></ol>") +
+      (info.mentor ? section("Your mentor", esc(info.mentor)) : "") +
+      section("Participants’ WhatsApp group", wa ? '<a href="' + esc(wa) + '" style="color:' + GREEN + ';font-weight:bold">Join the group</a>' : "We’ll send the link before kick-off.") +
+      section(isLead ? "What you agreed to" : "The rules you’re agreeing to", (isLead ? "" : "<p style=\"margin:0 0 6px\">" + esc(team.lead.name) + " confirmed you’ve read and agree to these. Please read them now.</p>") + agreementBlock(info.agree) +
+        '<p style="margin:10px 0 0;font-size:14px">Full rules and FAQs: <a href="' + esc(info.page) + '" style="color:' + GREEN + '">' + esc(String(info.page).replace(/^https?:\/\//, "")) + "</a></p>") +
+      (isLead ? "" : '<p style="margin:18px 0 0;padding:12px 14px;background:#FFF8E5;border-radius:10px;font-size:14px"><b>Didn’t agree to join, or don’t agree with these rules?</b> Reply to this email and we’ll take you off the team.</p>') +
+      '<p style="margin:18px 0 0;font-size:14px;color:#666">This is a hands-on project, not a test or a selection. If your work stands out, the lab may invite you to keep working with them.</p>';
     sendMail(m.email, "You’re in: " + info.problem + " (" + info.id + ")", inner, info.site);
   });
 }
@@ -410,6 +432,7 @@ function onOpen() {
   SpreadsheetApp.getUi().createMenu("CEF")
     .addItem("Send week 2 check-in reminders (teams that haven’t checked in)", "sendCheckinReminders")
     .addItem("Send week 4 reminders (teams that haven’t handed in)", "sendReminders")
+    .addItem("Give data access to all teams (at kick-off)", "giveDataAccess")
     .addItem("Resend the welcome email to the selected rows", "resendSelected")
     .addSeparator()
     .addItem("Edit email wording and dates", "openTemplates")
@@ -417,20 +440,51 @@ function onOpen() {
     .addItem("Tidy formatting", "tidyAll")
     .addToUi();
 }
+function dataKey(sheet) { return String(sheet).replace(/ applications$/, "") + " data folder link"; }
+function dataFolder(sheet) {
+  var url = String(settings()[dataKey(sheet)] || ""), m = /[-\w]{25,}/.exec(url);
+  if (!m) return null;
+  try { return DriveApp.getFolderById(m[0]); } catch (e) { try { return DriveApp.getFileById(m[0]); } catch (e2) { return null; } }
+}
+function grant(item, email) { try { item.addViewer(email); return true; } catch (e) { mailFailed(email, "Data access", e); return false; } }
+function revoke(item, email) { try { item.removeViewer(email); } catch (e) { } }
+/* kick-off: every member of every Accepted team gets view access to their problem's data folder; Withdrawn teams lose it */
+function giveDataAccess() {
+  var ui = SpreadsheetApp.getUi(), ss = SpreadsheetApp.getActiveSpreadsheet(), done = 0, skipped = [], missing = [];
+  ss.getSheets().filter(function (sh) { return isAppTab(sh.getName()) && sh.getLastRow() > 1; }).forEach(function (sh) {
+    var folder = dataFolder(sh.getName());
+    if (!folder) { missing.push(dataKey(sh.getName())); return; }
+    var have = ensureHeaders(sh, ["Data access"]).have, data = sh.getRange(2, 1, sh.getLastRow() - 1, have.length).getValues();
+    data.forEach(function (r, i) {
+      var a = { g: function (h) { var k = have.indexOf(h); return k < 0 ? "" : String(r[k]).trim(); } }, t = teamOf(a), cell = sh.getRange(i + 2, col(have, "Data access"));
+      var people = [t.lead].concat(t.mates);
+      if (a.g("Status") === "Withdrawn") { if (a.g("Data access")) { people.forEach(function (m) { revoke(folder, m.email); }); cell.setValue(""); } return; }
+      if (a.g("Status") !== "Accepted" || a.g("Data access")) return;
+      var ok = people.filter(function (m) { return grant(folder, m.email); }).length;
+      if (ok) { cell.setValue("Given " + stamp() + (ok < people.length ? " (" + (people.length - ok) + " failed, see Email problems)" : "")); done++; }
+      else skipped.push(a.g("Application ID"));
+    });
+  });
+  ui.alert((missing.length ? "Add these to the Settings tab first: " + missing.join(", ") + ".\n\n" : "") + "Gave data access to " + done + " team(s)." + (skipped.length ? " Couldn’t for: " + skipped.join(", ") + "." : ""));
+}
+
 var DEFAULT_SETTINGS = [
   ["WhatsApp group link", ""],
+  ["Cool roofs data folder link", ""],
+  ["Clean air data folder link", ""],
   ["Website", "https://cleanenergyforum.in"]];
 var DEFAULT_TEMPLATES = [
   ["checkin", "Week 2 check-in: {problem} ({id})",
     "Hi {first},\n\nIt’s week 2 on {problem}. Please send your team’s short check-in from your team page: what you’ve done, what’s next, and anything you’re stuck on. It takes 5 minutes.\n\n{team_link}\n\nClean Energy Forum"],
   ["reminder", "One week to go: {problem} ({id})",
-    "Hi {first},\n\nOne week to go on {problem}. Hand in on your team page before the deadline:\n• a link to your code{private_note}\n• a 2-page write-up\n• a 3-minute demo video\n\n{team_link}\n\nYou’ve got this,\nClean Energy Forum"]];
+    "Hi {first},\n\nOne week to go on {problem}. Hand in on your team page before the deadline:\n• your PDF report, 3 to 5 pages (required)\n• a link to your code, kept private and shared with the mentor\n• a 3-minute demo video\n• {extra}\n\n{team_link}\n\nYou’ve got this,\nClean Energy Forum"]];
 
 function setupTabs() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var st = ss.getSheetByName("Settings");
+  if (st && st.getLastRow() >= 1) { var have0 = st.getRange(1, 1, Math.max(st.getLastRow(), 1), 1).getValues().map(function (r) { return r[0]; }); DEFAULT_SETTINGS.forEach(function (s) { if (have0.indexOf(s[0]) < 0) st.appendRow(s); }); }
   if (!st) { st = ss.insertSheet("Settings"); st.getRange(1, 1, 1, 2).setValues([["Setting", "Value"]]); st.getRange(2, 1, DEFAULT_SETTINGS.length, 2).setValues(DEFAULT_SETTINGS); st.setColumnWidth(1, 300); st.setColumnWidth(2, 420); st.getRange(1, 1, 1, 2).setFontWeight("bold").setBackground(GREEN).setFontColor("#fff"); st.setFrozenRows(1);
-    st.getRange(DEFAULT_SETTINGS.length + 3, 1).setValue("The WhatsApp link goes into every welcome email and onto each team page. Dates live on the website."); }
+    st.getRange(DEFAULT_SETTINGS.length + 3, 1).setValue("The WhatsApp link goes into every welcome email and onto each team page. The data folder links are used by CEF > Give data access. Dates live on the website."); }
   var tp = ss.getSheetByName("Email templates");
   if (!tp) {
     tp = ss.insertSheet("Email templates");
@@ -440,7 +494,12 @@ function setupTabs() {
     tp.setColumnWidth(1, 110); tp.setColumnWidth(2, 300); tp.setColumnWidth(3, 620);
     tp.getRange(DEFAULT_TEMPLATES.length + 3, 1).setValue("Words in {curly brackets} are filled in for each person: {first} {name} {problem} {id} {team} {team_link} {whatsapp} {site} {private_note}.");
   }
+  upgradeTemplates(tp);
   return { st: st, tp: tp };
+}
+/* older sheets keep the first wording of the reminder; bring it up to date once */
+function upgradeTemplates(tp) {
+  tp.getDataRange().getValues().forEach(function (r, i) { if (r[0] === "reminder" && /2-page write-up/.test(r[2])) tp.getRange(i + 1, 3).setValue(DEFAULT_TEMPLATES[1][2]); });
 }
 function openTemplates() { var t = setupTabs(); SpreadsheetApp.getActiveSpreadsheet().setActiveSheet(t.tp); }
 function settings() { var st = setupTabs().st, m = {}; st.getDataRange().getValues().slice(1).forEach(function (r) { m[r[0]] = r[1]; }); return m; }
@@ -473,7 +532,7 @@ function sendTemplate(key, label, doneCol) {
     members.forEach(function (m) {
       var vars = { first: first(m.name), name: m.name, problem: problem, id: g("Application ID"), team: g("Team name") || g("Full name"),
         team_link: site + "/team/#" + g("Application ID") + "." + g("Team key"), whatsapp: set["WhatsApp group link"] || "", site: site,
-        private_note: /roof/i.test(problem) ? " (in a private repository, shared only with the mentor)" : "" };
+        private_note: "", extra: /roof/i.test(problem) ? "your results table (Google Sheet or CSV link)" : "a link to try your bot" };
       var fill = function (s) { return String(s).replace(/\{(\w+)\}/g, function (mm, k) { return vars[k] != null ? vars[k] : mm; }); };
       if (sendMail(m.email, fill(t.subject), esc(fill(t.body)).replace(/\n/g, "<br>").replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" style="color:' + GREEN + '">$1</a>'), site)) sent++;
     });

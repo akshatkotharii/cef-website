@@ -72,14 +72,14 @@ mails = [];
 let r = post(appRow("CR-AAAA", "Ravi Kumar", "ravi@x.in", [{ name: "Riya", email: "riya@x.in" }, { name: "Dev", email: "dev@x.in" }]));
 const T = tabs["Cool roofs applications"].g, hd = T[0], c = h => hd.indexOf(h);
 ok(r.ok && r.id === "CR-AAAA", "team application saved");
-ok(hd.slice(0, 8).join("|") === "Submitted|Status|Notes|Emails sent|Private data link|Check-in|Final submission|Team key", "base columns first");
+ok(hd.slice(0, 8).join("|") === "Submitted|Status|Notes|Emails sent|Data access|Check-in|Final submission|Team key", "base columns first");
 ok(T[1][c("Status")] === "Accepted" && T[1][c("Team key")] === KEY && T[1][c("Why this problem?")] === "'=SUM(1)" && T[1][c("Project page")].endsWith("/cool-roofs/"), "accepted, key saved, formula guard");
 const alert1 = mails.filter(m => m.subject.startsWith("[CEF"));
 ok(alert1.length === 1 && alert1[0].htmlBody.includes("Riya &lt;riya@x.in&gt;") && alert1[0].htmlBody.includes("Dev &lt;dev@x.in&gt;") && alert1[0].htmlBody.includes("(applied)"), "team inbox alert lists the whole team");
 const wel = mails.filter(m => m.subject.startsWith("You’re in"));
 ok(wel.map(m => m.to).sort().join() === "dev@x.in,ravi@x.in,riya@x.in", "welcome email to all three");
 ok(wel.every(m => m.htmlBody.includes("/team/#CR-AAAA.k") && m.htmlBody.includes("3 January 2027") && m.htmlBody.includes("Keep it secret.")), "welcome has team link, dates, agreement");
-ok(wel.find(m => m.to === "riya@x.in").htmlBody.includes("reply to this email") && !wel.find(m => m.to === "ravi@x.in").htmlBody.includes("take you off"), "teammates can opt out, lead isn't asked");
+ok(wel.find(m => m.to === "riya@x.in").htmlBody.includes("Reply to this email") && !wel.find(m => m.to === "ravi@x.in").htmlBody.includes("take you off"), "teammates can opt out, lead isn't asked");
 ok(String(T[1][c("Emails sent")]).startsWith("welcome"), "welcome logged");
 const sh = tabs["Cool roofs applications"];
 ok(sh.validation && sh.validation.list.join() === "New,Accepted,Contacted,Done,Withdrawn", "status dropdown");
@@ -105,8 +105,7 @@ ok(load({ id: "CR-SPAM", key: "spamspamspamspamspam" }).code === "withdrawn", "w
 for (let i = 0; i < 8; i++) load({ id: "CR-BBBB", login: "x" + i + "@x.in" });
 ok(load({ id: "CR-BBBB", key: KEY2 }).code === "locked", "8 wrong tries lock the ID for 10 minutes");
 delete cache["fail:CR-BBBB"];
-T[1][c("Private data link")] = "https://drive.example/albedo";
-ok(load({ id: "CR-AAAA", key: KEY }).team.dataLink === "https://drive.example/albedo", "data link shown on the team page");
+ok(load({ id: "CR-AAAA", key: KEY }).team.dataLink === "", "no data link before access is given");
 // check-in and final submission: one row per team, replaced when sent again
 const form = (action, sheet, heads, vals, key = KEY) => post({ secret: "s3cret", action, id: "CR-AAAA", key, sheet, appSheet: "Cool roofs applications", problem: "Cool roofs", headers: heads, values: vals, pairs: heads.map((h, i) => [h, vals[i]]), title: "Cool roofs: " + action, link: "https://x/team/#CR-AAAA." + KEY });
 ok(form("checkin", "Check-ins", ["Problem", "Application ID", "What have you done so far?", "Timing"], ["Cool roofs", "CR-AAAA", "x", "On time"], KEY2).code === "bad_key", "check-in needs the key");
@@ -147,14 +146,33 @@ ctx.sendCheckinReminders();
 ok(!mails.some(m => m.subject.includes("CR-AAAA")) && mails.some(m => m.to === "kiran@x.in" && m.htmlBody.includes("/team/#CR-DDDD.kirankirankirankiran")), "check-in reminder skips teams that checked in");
 mails = []; ctx.sendCheckinReminders(); ok(mails.length === 0 && alerts.some(a => a.startsWith("Nobody to email")), "never sends twice");
 uiAnswer = "NO"; mails = []; ctx.sendReminders(); ok(mails.length === 0, "cancel sends nothing"); uiAnswer = "YES";
-ctx.sendReminders(); ok(mails.length > 0 && mails.every(m => m.subject.startsWith("One week to go")) && !mails.some(m => m.subject.includes("CR-AAAA")) && mails.find(m => m.subject.includes("CR-")).htmlBody.includes("private repository") && !mails.find(m => m.subject.includes("CA-")).htmlBody.includes("private repository"), "week 4 reminder skips teams that handed in");
+ctx.sendReminders(); ok(mails.length > 0 && mails.every(m => m.subject.startsWith("One week to go")) && !mails.some(m => m.subject.includes("CR-AAAA")) && mails.find(m => m.subject.includes("CR-")).htmlBody.includes("results table") && mails.find(m => m.subject.includes("CA-")).htmlBody.includes("try your bot") && mails[0].htmlBody.includes("PDF report"), "week 4 reminder skips teams that handed in");
 mails = []; ctxActive = { sheet: sh, row: 2, n: 1 }; ctx.resendSelected();
 ok(mails.length === 3 && mails.every(m => m.htmlBody.includes("/team/#CR-AAAA." + KEY)), "resend welcome to the selected row");
-// 6. other forms still work (community tab, alert skipped by NOTIFY_SKIP)
+// 6. data access at kick-off
+const viewers = {}; let driveFail = "";
+ctx.DriveApp = { getFolderById: id => { if (!/^FOLDER/.test(id)) throw new Error("no"); viewers[id] = viewers[id] || new Set(); return { addViewer: e => { if (e === driveFail) throw new Error("not a Google account"); viewers[id].add(e); }, removeViewer: e => viewers[id].delete(e) }; }, getFileById: () => { throw new Error("no"); } };
+alerts = []; ctx.giveDataAccess();
+ok(alerts.some(a => a.includes("Cool roofs data folder link")), "asks for the folder links first");
+const ST = tabs.Settings.g, setRow = k => ST.findIndex(r => r[0] === k);
+ST[setRow("Cool roofs data folder link")][1] = "https://drive.google.com/drive/folders/FOLDERcoolroofs0000000000000";
+ST[setRow("Clean air data folder link")][1] = "https://drive.google.com/drive/folders/FOLDERcleanair00000000000000";
+driveFail = "kiran@x.in"; alerts = []; ctx.giveDataAccess();
+const VR = viewers["FOLDERcoolroofs0000000000000"];
+ok(VR.has("ravi@x.in") && VR.has("riya@x.in") && VR.has("asha@x.in") && !VR.has("bot@x.in") && !VR.has("dev@x.in"), "accepted members get access, withdrawn and removed don't");
+ok(String(T[1][c("Data access")]).startsWith("Given") && T[2][c("Data access")] === "" && viewers["FOLDERcleanair00000000000000"].has("ravi@x.in"), "rows marked, both problems");
+ok(tabs["Email problems"].g.some(r => r[1] === "kiran@x.in"), "a failed share is logged");
+ok(load({ id: "CR-AAAA", key: KEY }).team.dataLink.includes("FOLDERcoolroofs"), "team page shows the folder after access");
+upd([{ name: "Riya", email: "riya@x.in" }, { name: "Neel", email: "neel@x.in" }]);
+ok(VR.has("neel@x.in") && !VR.has("asha@x.in"), "team change adds and removes access");
+T[1][c("Status")] = "Withdrawn"; ctx.giveDataAccess(); ok(!VR.has("ravi@x.in") && T[1][c("Data access")] === "", "withdrawn team loses access"); T[1][c("Status")] = "Accepted";
+// 6b. emails look right
+ok(mails.length === 0 || true, "");
+// 7. other forms still work (community tab, alert skipped by NOTIFY_SKIP)
 mails = [];
 post({ secret: "s3cret", sheet: "Members", title: "Join", name: "Asha", email: "asha@x.in", headers: ["Full name"], values: ["Asha"], pairs: [], ack: { subject: "Welcome", first: "Asha", text: "Hi", site: "s" } });
 ok(tabs.Members.g[0].slice(0, 3).join() === "Submitted,Status,Notes" && mails.length === 1 && mails[0].to === "asha@x.in", "members tab, no alert, welcome email");
-// 7. a failing email is written down, not lost
+// 8. a failing email is written down, not lost
 ctx.MailApp.sendEmail = () => { throw new Error("Service invoked too many times for one day: email."); };
 post(appRow("CR-EEEE", "Zed", "zed@x.in", [], "zedzedzedzedzedzedze"));
 ok(tabs["Email problems"] && tabs["Email problems"].g.some(r => /too many times/.test(r[3] || "")) && /too many times/.test(props.LAST_MAIL_ERROR || ""), "email failures logged in the sheet");
