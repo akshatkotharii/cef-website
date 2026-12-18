@@ -436,7 +436,7 @@ function welcomeAll(team, info, only) {
       button(info.link, "Open your team page") +
       (team.mates.length ? section("Your team", esc(teamLines(team)).replace(/\n/g, "<br>")) : "") +
       section("Dates", dates) +
-      section("What happens next", "<ol style=\"margin:0;padding-left:20px\"><li>At kick-off you get view access to the confidential data, with this email address. The link appears on your team page.</li><li>Build for 4 weeks. Send a short check-in from your team page in week 2.</li><li>By the end of week 4, hand in a PDF report, your code and a 3-minute video on your team page.</li><li>Present to the mentor in week 5.</li></ol>") +
+      section("What happens next", "<ol style=\"margin:0;padding-left:20px\"><li>At kick-off you get view access to the confidential data, with this email address. The link appears on your team page.</li><li>Build for 4 weeks. Send a short check-in from your team page in week 2.</li><li>By the end of week 4, hand in a PDF report and your code on your team page (a short video is optional).</li><li>Present to the mentor in week 5.</li></ol>") +
       (info.mentor ? section("Your mentor", esc(info.mentor)) : "") +
       section("Participants’ WhatsApp group", wa ? '<a href="' + esc(wa) + '" style="color:' + GREEN + ';font-weight:bold">Join the group</a>' : "We’ll send the link before kick-off.") +
       section(isLead ? "What you agreed to" : "The rules you’re agreeing to", (isLead ? "" : "<p style=\"margin:0 0 6px\">" + esc(team.lead.name) + " confirmed you’ve read and agree to these. Please read them now.</p>") + agreementBlock(info.agree) +
@@ -531,7 +531,7 @@ var DEFAULT_TEMPLATES = [
   ["checkin", "Week 2 check-in: {problem} ({id})",
     "Hi {first},\n\nIt’s week 2 on {problem}. Please send your team’s short check-in from your team page: what you’ve done, what’s next, and anything you’re stuck on. It takes 5 minutes.\n\n{team_link}\n\nClean Energy Forum"],
   ["reminder", "One week to go: {problem} ({id})",
-    "Hi {first},\n\nOne week to go on {problem}. Hand in on your team page before the deadline:\n• your PDF report, 3 to 5 pages (required)\n• a link to your code, kept private and shared with the mentor\n• a 3-minute demo video\n• {extra}\n\n{team_link}\n\nYou’ve got this,\nClean Energy Forum"]];
+    "Hi {first},\n\nOne week to go on {problem}. Hand in on your team page before the deadline:\n• your PDF report, 3 to 5 pages (required)\n• a link to your code, kept private and shared with the mentor\n• optional: a short demo video\n• {extra}\n\n{team_link}\n\nYou’ve got this,\nClean Energy Forum"]];
 
 function setupTabs() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -553,7 +553,7 @@ function setupTabs() {
 }
 /* older sheets keep the first wording of the reminder; bring it up to date once */
 function upgradeTemplates(tp) {
-  tp.getDataRange().getValues().forEach(function (r, i) { if (r[0] === "reminder" && /2-page write-up/.test(r[2])) tp.getRange(i + 1, 3).setValue(DEFAULT_TEMPLATES[1][2]); });
+  tp.getDataRange().getValues().forEach(function (r, i) { if (r[0] === "reminder" && /2-page write-up|3-minute demo video/.test(r[2])) tp.getRange(i + 1, 3).setValue(DEFAULT_TEMPLATES[1][2]); });
 }
 function openTemplates() { var t = setupTabs(); SpreadsheetApp.getActiveSpreadsheet().setActiveSheet(t.tp); }
 function settings() { var st = setupTabs().st, m = {}; st.getDataRange().getValues().slice(1).forEach(function (r) { m[r[0]] = r[1]; }); return m; }
