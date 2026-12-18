@@ -171,7 +171,7 @@ async function handlePost({ request, env }) {
   if (kind === "team") {
     const [err, j] = await send({ action: "team_load", id, key, login: d.__login, sheet: appSheet });
     if (err) return err;
-    return json({ ok: true, team: { ...j.team, slug: proj.slug, short: proj.short, title: proj.title, privateRepo: !!proj.privateRepo } });
+    return json({ ok: true, team: { ...j.team, slug: proj.slug, short: proj.short, title: proj.title, privateRepo: !!proj.privateRepo, needsResults: !!proj.needsResults, needsBot: !!proj.needsBot } });
   }
 
   /* The hidden field and a very fast send only mark the entry, never drop it: browser autofill can fill the hidden
@@ -250,7 +250,7 @@ function welcomeInfo(proj, id, key, teamUrl) {
   return {
     id, problem: proj.short, project: proj.title, link: teamUrl(id, key), page: SITE.url + "/research/" + proj.slug + "/",
     kickoff: ROUND.kickoffText, checkin: ROUND.checkinText, final: ROUND.finalText, review: ROUND.reviewText,
-    mentor: proj.mentor || "", data: proj.privateRepo ? "We’ll share the confidential data through a private link on your team page before kick-off. Never forward it." : "",
+    mentor: proj.mentor || "", data: "",
     agree: proj.agree ? { id: proj.agree.id, title: proj.agree.title, text: proj.agree.text } : null,
     starter: ROUND.starter || "", site: SITE.url, contact: SITE.email,
   };
