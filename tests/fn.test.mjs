@@ -82,6 +82,7 @@ await run("final: cool roofs needs the results table", req({ ...sub, results: ""
 await run("final: clean air needs the bot, private tick too", req({ ...sub, id: "CA-AB2C", results: undefined, private: false }), 400);
 await run("final: clean air ok", req({ ...sub, id: "CA-AB2C", results: undefined, bot: "t.me/cleanairbot" }), 200, () => ok(sent().appSheet === "Clean air applications" && col(sent(), "How to try your bot") === "t.me/cleanairbot" && col(sent(), "Link to your results table") === undefined, "clean air fields"));
 await run("final: bad link", req({ ...sub, repo: "github" }), 400);
+await run("final: video is optional", req({ ...sub, video: "" }), 200);
 const te = { kind: "teamedit", id: "CR-AB2C", key: KEY, teamname: "Albedo", mates: [{ name: "Meera", email: "Meera@x.in" }], leader: true, t: T };
 await run("team change", req(te), 200, () => { const b = sent(); ok(b.action === "team_update" && b.mates[0].email === "meera@x.in" && b.info.link.includes("CR-AB2C." + KEY) && b.otherSheets.length === 2, "team update payload"); });
 await run("team change: no confirmation", req({ ...te, leader: false }), 400);
