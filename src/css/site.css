@@ -815,3 +815,48 @@ html[data-path=support] [data-panel=community]{display:none}html[data-path=suppo
 .jdone-code .jcopy{min-height:40px;padding:8px 18px}
 .home-round .rb-acts{margin-top:28px}
 @media (max-width:640px){.bigopts{grid-template-columns:1fr}}
+/* starter kit: tabs of hints on each problem page */
+.kintro{margin:.2em 0 14px}
+.kit .ltags{margin-bottom:22px;display:flex;flex-wrap:wrap;gap:8px}
+.ktabs{display:flex;gap:6px;flex-wrap:wrap;padding:5px;background:var(--surface);border-radius:999px;width:max-content;max-width:100%;margin-bottom:22px}
+.ktabs [role=tab]{border:0;background:none;padding:10px 18px;min-height:44px;border-radius:999px;font:600 15px/1.2 var(--sans);color:var(--muted);cursor:pointer;transition:background .2s,color .2s}
+.ktabs [role=tab][aria-selected=true]{background:var(--accent);color:#fff}
+.ktabs [role=tab]:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.kpanel{animation:kin .35s var(--ease)}
+@keyframes kin{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.kideas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.kidea{display:flex;gap:14px;min-width:0;padding:18px;border:1px solid var(--line);border-radius:16px;background:var(--card)}
+.kidea .ico{flex:none;width:42px;height:42px;border-radius:12px;background:#F2F8F4;display:grid;place-items:center;color:var(--accent)}
+.kidea .ico svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2}
+.kidea>div{min-width:0;flex:1}
+.kidea b{display:block;font-size:1.05rem;color:var(--ink);margin-bottom:4px}
+.kidea p{margin:0;font-size:15px;color:var(--text)}
+.kviz{margin-top:14px}.kviz p{font-size:14px;color:var(--muted);margin:6px 0 0}
+.kv-bar{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.kv-bar span{position:relative;padding:12px 10px 10px;border-radius:10px;background:var(--c);font-size:14px;font-weight:600;color:#fff;overflow:hidden}
+.kv-bar span:last-child{color:#222;border:1px solid var(--line)}
+.kv-bar span b{display:block;font-size:20px;color:inherit}
+.kv-bar span::after{content:"";position:absolute;left:0;bottom:0;height:4px;width:calc(var(--a)*100%);background:#F4B400}
+.kv-scale{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.kv-scale span{background:var(--c);color:var(--t,#fff);font-size:14px;font-weight:700;text-align:center;padding:8px 4px;border-radius:8px}
+.ktools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.ktool{position:relative;display:grid;align-content:start;gap:4px;padding:18px 48px 18px 18px;border:1px solid var(--line);border-radius:16px;text-decoration:none;color:var(--text);transition:border-color .2s,transform .2s}
+.ktool:hover{border-color:var(--accent);transform:translateY(-2px)}
+.ktool b{color:var(--ink)}.ktool span{font-size:15px}
+.ktool i{position:absolute;right:16px;top:50%;transform:translateY(-50%);color:var(--accent)}
+.ksteps{counter-reset:k;list-style:none;padding:0;margin:0;display:grid;gap:10px}
+.ksteps li{counter-increment:k;display:flex;gap:14px;align-items:flex-start;padding:14px 16px;border-radius:14px;background:var(--surface)}
+.ksteps li::before{content:counter(k);flex:none;width:30px;height:30px;border-radius:50%;background:var(--accent);color:#fff;font-weight:700;display:grid;place-items:center}
+.kdata ul{list-style:none;padding:0;margin:10px 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.kdata li{display:flex;gap:8px;align-items:center;padding:10px 12px;border-radius:12px;background:var(--surface)}
+.kdata li .ico svg{width:18px;height:18px;stroke:var(--accent);fill:none;stroke-width:2}
+.kask{margin:20px 0 0;padding:14px 16px;border-left:4px solid var(--accent);background:#F2F8F4;border-radius:0 12px 12px 0;font-size:15px}
+.kneed{margin-top:16px;font-size:15px;color:var(--muted)}
+@media (max-width:760px){.kideas,.ktools,.kdata ul{grid-template-columns:1fr}.ktabs{border-radius:16px}.ktabs [role=tab]{padding:10px 14px}}
+.klearn{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:0 0 22px;font-size:14px;color:var(--muted)}
+.klearn em{font-style:normal;font-size:14px;font-weight:600;color:var(--accent-text);background:#F2F8F4;border:1px solid #D5E7DC;padding:4px 10px;border-radius:999px}
+@media (max-width:760px){
+ .ktabs{display:grid;grid-template-columns:1fr 1fr;border-radius:18px;width:100%}
+ .ktabs [role=tab]{padding:10px 8px}
+ .kidea{padding:16px}
+}

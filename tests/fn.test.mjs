@@ -28,10 +28,10 @@ const j1 = await run("solo apply", req(base), 200, () => {
   ok(b.sheet === "Cool roofs applications" && b.action === "row", "tab per problem");
   ok(/^CR-[A-Z2-9]{4}$/.test(col(b, "Application ID")) && b.headers[0] === "Application ID", "application ID first");
   ok(col(b, "How are you applying?") === undefined && col(b, "Are you applying alone or as a team?") === "Just me" && col(b, "Team size") === "1" && col(b, "Teammate 1 email") === "", "solo team size 1");
-  ok(col(b, "Confidentiality agreement") === "Accepted (P01-CONF-v2)", "agreement version recorded");
+  ok(col(b, "Confidentiality agreement") === "Accepted (P01-CONF-v3)", "agreement version recorded");
   ok(col(b, "Type your full name to sign") === "ravi  kumar", "signature recorded");
   ok(col(b, "Source") === "qr", "source");
-  ok(b.app.info.agree.id === "P01-CONF-v2" && b.app.otherSheets[0] === "Clean air applications", "app info for sheet");
+  ok(b.app.info.agree.id === "P01-CONF-v3" && b.app.otherSheets[0] === "Clean air applications", "app info for sheet");
   ok(/^[a-z2-9]{20}$/.test(b.app.key) && b.app.welcome === true && !b.ack, "team key made, welcome on, no separate ack");
   ok(b.app.info.link === `https://cleanenergyforum.in/team/#${b.app.id}.${b.app.key}` && b.app.info.kickoff === "28 December 2026" && b.app.info.checkin === "10 January 2027" && b.app.info.final === "24 January 2027", "welcome info: link, dates");
 });
