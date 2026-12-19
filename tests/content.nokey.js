@@ -79,7 +79,7 @@ const PROBLEMS=[
  desc:"Use free satellite images to check whether new buildings in a big Indian city really have cool roofs.",
  hero:"Start from a map point. Find the buildings, measure their roofs, and check from space whether they reflect the sun.",
  chips:["4 weeks","Solo or up to 3","Online","Everyone who applies takes part"],visual:"roofs",poster:"",
- problem:["Since 2023, one Indian state has required cool roofs on large new buildings.","Thousands of buildings were approved, each logged as one map point with its plot size.","Nobody has checked from space whether those roofs were actually built cool."],
+ problem:["Cool roofs reflect sunlight, so buildings stay cooler and use less power.","An Indian state now requires them on large new buildings. Each approved site is logged as one map point.","Nobody knows yet how many of those roofs are really cool. You’ll find out from space."],
  allCode:"It’s all code. You write the program; nobody checks thousands of roofs by hand, or even 20.",
  flow:[["pin","Map point"],["scan","Find the buildings"],["ruler","Measure roof area"],["sun","Measure albedo"]],
  build:"A program, tested on 20 real sites, that finds the buildings at each point, measures their roof area, estimates how much sunlight the roofs reflect, and says how confident it is.",
