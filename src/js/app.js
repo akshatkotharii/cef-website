@@ -133,6 +133,11 @@ const eventStory=(e,k)=>{const d=new Date(e.iso+"T12:00:00");return `<article cl
 <dl class="evs-meta"><div><dt>When</dt><dd>${e.date}</dd></div><div><dt>Where</dt><dd>${e.loc}</dd></div><div class="w"><dt>Organised by</dt><dd>${e.organisers}</dd></div><div class="w"><dt>Clean Energy Forum’s role</dt><dd>${rich(e.role)}</dd></div></dl>
 <p>${e.body}</p>
 <h3 class="evs-h">On the table</h3><span class="evs-topics">${e.topics.map(t=>`<em>${t}</em>`).join("")}</span>
+${e.quote?`<blockquote class="evs-quote"><p>“${e.quote[0]}”</p><cite>${e.quote[1]}</cite></blockquote>`:""}
+${e.discussed?`<h3 class="evs-h">What was discussed</h3><ul class="evs-list">${e.discussed.map(d=>`<li>${d}</li>`).join("")}</ul>`:""}
+${e.actions?`<h3 class="evs-h">What needs to happen</h3><ol class="evs-acts">${e.actions.map(d=>`<li>${d}</li>`).join("")}</ol>`:""}
+${e.framework?`<p class="evs-frame">${e.framework}</p>`:""}
+${e.speakers?`<details class="evs-who"><summary>Who spoke <span>${e.speakers.length}</span></summary><ul>${e.speakers.map(x=>`<li><b>${x[0]}</b><span>${x[1]}</span></li>`).join("")}</ul></details>`:""}
 <h3 class="evs-h">In the room</h3><p class="evs-room">${e.room.join(" · ")}</p>
 <div class="evs-out"><b>What came out of it</b><p>${e.outcome}</p></div>
 ${e.link?`<a class="textlink" href="${e.link[1]}" target="_blank" rel="noopener">${e.link[0]}${ARR}</a>`:""}

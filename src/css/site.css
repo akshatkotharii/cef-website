@@ -900,3 +900,19 @@ html[data-path=support] [data-panel=community]{display:none}html[data-path=suppo
 .evs-out p{margin:0;font-size:16px;line-height:1.5;color:#fff}
 .evtile .media img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover}
 @media (max-width:860px){.evs{grid-template-columns:1fr}.evs-pics{position:relative;top:auto}.evs.flip .evs-pics{order:0}.evs-pics .evside{margin-top:-60px}.evs-meta{grid-template-columns:1fr}}
+.evs-list{list-style:none;padding:0;margin:0;display:grid;gap:10px}
+.evs-list li{position:relative;padding-left:22px;font-size:15px;line-height:1.55}
+.evs-list li::before{content:"";position:absolute;left:4px;top:.6em;width:8px;height:8px;border-radius:50%;background:var(--accent)}
+.evs-acts{counter-reset:a;list-style:none;padding:0;margin:0;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.evs-acts li{counter-increment:a;display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:12px;background:var(--surface);font-size:15px;line-height:1.4}
+.evs-acts li::before{content:counter(a);flex:none;width:24px;height:24px;border-radius:50%;background:var(--accent);color:#fff;font:700 13px/24px var(--sans);text-align:center}
+.evs-frame{margin:12px 0 0;font-size:15px;color:var(--muted)}
+.evs-quote{margin:20px 0 4px;padding:18px 20px;border-radius:14px;background:#F2F8F4}
+.evs-quote p{margin:0;font:700 clamp(1.1rem,1.8vw,1.35rem)/1.4 var(--sans);color:var(--ink)}
+.evs-quote cite{display:block;margin-top:6px;font-style:normal;font-size:14px;color:var(--muted)}
+.evs-who{margin-top:20px;border:1px solid var(--line);border-radius:14px;padding:0 16px}
+.evs-who summary{cursor:pointer;min-height:48px;display:flex;align-items:center;gap:8px;font-weight:700;color:var(--ink)}
+.evs-who summary span{font-size:14px;font-weight:700;color:#fff;background:var(--accent);border-radius:999px;padding:1px 9px}
+.evs-who ul{list-style:none;padding:0 0 14px;margin:0;display:grid;gap:10px}
+.evs-who li{display:grid;gap:2px;font-size:15px}.evs-who li span{color:var(--muted);font-size:14px}
+@media (max-width:860px){.evs-acts{grid-template-columns:1fr}}
