@@ -394,11 +394,12 @@ ${p.kit?kitHtml(p,H(4,"Starter kit")):""}
 ${open?`<section class="wsec apply-sec" id="apply" data-slug="${p.slug}"><p class="snum">Apply</p><h2>Apply for Problem ${p.no}</h2>
 <p class="apply-lead">About 3 minutes. Alone or as a team of up to 3: one person applies for the whole team. ${p.deadline?`Closes ${deadlineText(p.deadline)}.`:""}</p>
 <div class="jcard">${formHtml("apply",{project:p.title,slug:p.slug,agree:p.agree})}</div><p class="applied-already">Already applied? <a class="ilink" href="/team/">Open your team page</a></p></section>`:`<section class="wsec" id="apply"><h2>Applications are closed</h2><p class="big muted">Want to hear about the next round?</p><p><a class="btn btn-primary" href="/join/?wants=projects">Tell me about the next round</a></p></section>`}
-<section class="wsec" id="weeks">${H(6,"Your five weeks")}<ol class="weeks" data-draw>${p.weeks.map((w,k)=>`<li class="${k===4?"rev":""}${w[1]==="Check-in"?" chk":""}" style="--k:${k}"><span class="wk">${k===4?"Week 5":"Week "+(k+1)}</span><b>${w[0]}</b><small>${weekRange(k)}</small>${w[1]==="Check-in"?`<span class="flag">Check-in</span>`:""}</li>`).join("")}</ol>
+<section class="wsec" id="weeks">${H(6,"Your five weeks")}<ol class="weeks" data-draw>${p.weeks.map((w,k)=>`<li class="${k===4?"rev":""}${w[1]==="Milestone"?" chk":""}" style="--k:${k}"><span class="wk">${k===4?"Week 5":"Week "+(k+1)}</span><b>${w[0]}</b><small>${weekRange(k)}</small>${w[1]==="Milestone"?`<span class="flag">Milestone</span>`:""}</li>`).join("")}</ol>
+${p.milestone?`<div class="mstone"><h3>Week 2 milestone: required to continue</h3><ol>${p.milestone.map(m=>`<li>${m}</li>`).join("")}</ol><p>Due ${deadlineText(ROUND.checkinDue)}, on your team page. Teams that don’t hand it in on time are dropped from the project and lose access to the data. No extensions.</p></div>`:""}
 <p class="fnote">Kick-off ${dLong(ROUND.kickoff)}. Online, at times that suit your team.</p></section>
 <section class="wsec split" id="mentor"><div>${H(7,"Your mentor")}<div class="mcard">${p.mentor.photo?`<img src="${p.mentor.photo}" alt="${esc(p.mentor.name)}" width="120" height="120" loading="lazy">`:`<span class="mono" aria-hidden="true">${p.mentor.name.split(" ").map(w=>w[0]).join("")}</span>`}<div><b>${p.mentor.name}</b><span>${p.mentor.role}</span><p>${p.mentor.line}</p></div></div></div>
 <div id="rules">${H(8,"Rules")}<div class="rules"><p class="ag-t">${p.agree.title}<span>${p.agree.id}</span></p><p>${p.agree.text}</p>
-<p class="rules-more">Also: give ${p.commit}, attend the week 2 check-in and the week 5 review, and keep your code private, shared only with the mentor. Teams are up to 3 people; one person applies for the team and confirms everyone agrees.</p></div></div></section>
+<p class="rules-more">Also: give ${p.commit}, hand in the week 2 milestone on time (or the team is dropped), attend the week 5 review, and keep your code private, shared only with the mentor. Teams are up to 3 people; one person applies for the team and confirms everyone agrees.</p></div></div></section>
 <section class="wsec split" id="get"><div>${H(9,"What you get")}<ul class="handin">${ROUND.get.map(g=>`<li>${icon("check")}<span>${g}</span></li>`).join("")}</ul></div>
 <div><p class="snum">&nbsp;</p><h2>What this isn’t</h2><p class="big muted">${ROUND.isnt}</p></div></section>
 ${other?`<a class="other" href="${urlOf("p-"+other.slug)}"><span>Problem ${other.no}</span><b>${other.title}</b>${ARR}</a>`:""}
@@ -422,10 +423,11 @@ P.team=()=>`<section class="phero"><div class="wrap"><h1>Your team page</h1><p c
 </div></section>`;
 
 function teamDash(t,flash){
-  const pr=PROBLEMS.find(p=>p.slug===t.slug)||{},ci=t.checkin,sb=t.submission;
+  const pr=PROBLEMS.find(p=>p.slug===t.slug)||{},ci=t.checkin,sb=t.submission,ciClosed=Date.now()>Date.parse(ROUND.checkinDue);
+  if(t.dropped)return `<div class="tdrop" role="status"><h2>Your team is no longer in the project</h2><p>The week 2 milestone wasn’t handed in by ${deadlineText(ROUND.checkinDue)}, so this team was dropped and its data access was removed. Thank you for taking part.</p><p>Questions? <a class="ilink" data-email href="mailto:${CONFIG.contactEmail}">${CONFIG.contactEmail}</a></p><button type="button" class="btn btn-ghost tout">Sign out</button></div>`;
   const sent=(o,lab)=>o?`<p class="tstat ok">${icon("check")}<span>${lab} sent ${esc(o.Submitted||"")}${o["Times sent"]>1?` (sent ${o["Times sent"]} times)`:""}. Sending again replaces it.</span></p>`:"";
   const member=(m,lead)=>`<li><b>${esc(m.name)}</b><span>${esc(m.email)}</span>${lead?`<em>Applied</em>`:""}</li>`;
-  const dates=[["Kick-off",fmtDate(ROUND.kickoff),Date.now()>Date.parse(ROUND.kickoff)],["Week 2 check-in due",deadlineText(ROUND.checkinDue),!!ci],["Final submission due",deadlineText(ROUND.finalDue),!!sb],["Review","Week of "+fmtDate(ROUND.review),false]];
+  const dates=[["Kick-off",fmtDate(ROUND.kickoff),Date.now()>Date.parse(ROUND.kickoff)],["Week 2 milestone due",deadlineText(ROUND.checkinDue),!!ci],["Final submission due",deadlineText(ROUND.finalDue),!!sb],["Review","Week of "+fmtDate(ROUND.review),false]];
   return `${flash?`<div class="tflash" role="status">${icon("check")}<span>${esc(flash)}</span></div>`:""}
 <div class="thead"><div><p class="eyebrow">Problem ${pr.no||""} · ${esc(t.short)}</p><h2>${esc(t.title)}</h2>
 <p class="tmeta"><span>Application ID <b>${esc(t.id)}</b></span>${t.teamname?`<span>Team <b>${esc(t.teamname)}</b></span>`:""}</p></div>
@@ -433,8 +435,8 @@ function teamDash(t,flash){
 <div class="tgrid"><div class="tmain">
 <section class="tcard" id="t-team"><h3>Your team</h3><ul class="tmembers">${member(t.lead,1)}${t.mates.map(m=>member(m)).join("")}</ul>
 <details class="tedit"><summary>Change team</summary><p class="muted">Add, remove or change teammates (up to 3 people in all). Everyone on the team, old and new, gets an email about it. New teammates get the welcome email with the rules.</p>${formHtml("teamedit",{nots:1})}</details></section>
-<section class="tcard" id="t-checkin"><h3>Week 2 check-in</h3><p class="muted">Due ${deadlineText(ROUND.checkinDue)}. Five minutes: tell your mentor where you are, so the week 2 call is useful.</p>${sent(ci,"Check-in")}${formHtml("checkin",{nots:1})}</section>
-<section class="tcard" id="t-submit"><h3>Final submission</h3><p class="muted">Due ${deadlineText(ROUND.finalDue)}. One person hands in for the team. The PDF report is required.</p><ul class="handin tsmall">${(pr.handin||[]).map(h=>`<li>${icon("check")}<span>${h}</span></li>`).join("")}</ul>${sent(sb,"Final submission")}${formHtml("submit",{nots:1,privateRepo:t.privateRepo,needsResults:t.needsResults,needsBot:t.needsBot})}</section>
+<section class="tcard" id="t-checkin"><h3>Week 2 milestone <em class="req-tag">Required</em></h3><p class="muted">Due ${deadlineText(ROUND.checkinDue)}. Teams that don’t hand it in on time are dropped and lose access to the data.</p>${pr.milestone?`<ol class="ksteps tsmall">${pr.milestone.map(m=>`<li>${m}</li>`).join("")}</ol>`:""}${sent(ci,"Milestone")}${ciClosed?(ci?"":`<p class="tstat bad">The deadline has passed.</p>`):formHtml("checkin",{nots:1,needsResults:t.needsResults,needsBot:t.needsBot})}</section>
+<section class="tcard" id="t-submit"${!ci?' data-locked="1"':""}><h3>Final submission</h3>${!ci?`<p class="tstat bad">Opens after your week 2 milestone is handed in.</p>`:""}<p class="muted">Due ${deadlineText(ROUND.finalDue)}. One person hands in for the team. The PDF report is required.</p><ul class="handin tsmall">${(pr.handin||[]).map(h=>`<li>${icon("check")}<span>${h}</span></li>`).join("")}</ul>${sent(sb,"Final submission")}${formHtml("submit",{nots:1,privateRepo:t.privateRepo,needsResults:t.needsResults,needsBot:t.needsBot})}</section>
 </div><aside class="tside">
 <section class="tcard"><h3>Dates</h3><ol class="tdates">${dates.map(d=>`<li class="${d[2]?"done":""}"><i>${d[2]?icon("check"):""}</i><span>${d[0]}</span><b>${d[1]}</b></li>`).join("")}</ol></section>
 <section class="tcard tdata"><h3>Your data</h3>${t.dataLink&&/^https:\/\//.test(t.dataLink)?`<p>Confidential. It opens only for the Google account with your application email. Use it only for this project and never share it.</p><a class="btn btn-primary" href="${esc(t.dataLink)}" target="_blank" rel="noopener noreferrer">Open the data${ARR}</a>`:`<p class="muted">At kick-off (${fmtDate(ROUND.kickoff)}) every team member gets view access with the email they applied with. The link will appear here.</p>`}</section>
@@ -465,7 +467,7 @@ function initTeam(root){
       fillForm($("#f-teamedit",dash),"teamedit",null,t);fillForm($("#f-checkin",dash),"checkin",t.checkin,t);fillForm($("#f-submit",dash),"submit",t.submission,t);
       const cr={id:t.id,key:t.key};
       $$("form.cform",dash).forEach(f=>bindForm(f,{extra:cr,onDone:()=>{load(cr,FORMS[f.dataset.form].done);scrollTo({top:box.getBoundingClientRect().top+scrollY-120,behavior:reduce?"auto":"smooth"});return false}}));
-      $(".tout",dash).onclick=()=>{ls.set("cef-team",null);showLogin("");$("#tl-id",lf).focus()};
+      const to=$(".tout",dash);if(to)to.onclick=()=>{ls.set("cef-team",null);showLogin("");$("#tl-id",lf).focus()};
       fillLive(dash);
     }catch(x){
       if(cred.key&&x.status===400)ls.set("cef-team",null);

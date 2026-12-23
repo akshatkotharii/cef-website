@@ -31,7 +31,7 @@ function makeSheet(name) {
   };
   return sh;
 }
-let ctxActive, pdfFolder = null; const tabs = {}, cache = {}; let mails = [], alerts = [], uiAnswer = "YES", active = null;
+let ctxActive, pdfFolder = null, triggers = []; const tabs = {}, cache = {}; let mails = [], alerts = [], uiAnswer = "YES", active = null;
 const props = { SECRET: "s3cret", NOTIFY_EMAIL: "team@example.com", NOTIFY_SKIP: "Members", AUTO_REPLY: "on", REPLY_TO: "admin@cef.in" };
 const ss = { getSheetByName: n => tabs[n] || null, insertSheet: n => (tabs[n] = makeSheet(n)), getUrl: () => "https://sheet", getSheets: () => Object.values(tabs), setActiveSheet: s => { active = s; } };
 ctxActive = { sheet: null, row: 2, n: 1 };
@@ -52,6 +52,7 @@ const ctx = {
   Session_: 0, Logger: { log() { } },
   Utilities: { formatDate: () => "21 Dec", newBlob: (html) => ({ getAs: () => ({ setName: n => ({ name: n, html }) }) }) },
   DriveApp: { getFoldersByName: () => ({ hasNext: () => !!pdfFolder, next: () => pdfFolder }), createFolder: n => (pdfFolder = { name: n, files: [], createFile: b => { pdfFolder.files.push(b); return { getUrl: () => "https://drive.example/" + pdfFolder.files.length }; } }), getFolderById: () => { throw new Error("no"); } },
+  ScriptApp: { getProjectTriggers: () => triggers, newTrigger: h => ({ timeBased: () => ({ at: d => ({ create: () => triggers.push({ getHandlerFunction: () => h, at: d }) }) }) }) },
   CacheService: { getScriptCache: () => ({ get: k => cache[k] ?? null, put: (k, v) => { cache[k] = v; } }) }, Session: { getScriptTimeZone: () => "Asia/Kolkata" },
 };
 vm.createContext(ctx); vm.runInContext(fs.readFileSync("apps-script/Code.gs", "utf8"), ctx);
@@ -86,8 +87,8 @@ ok(pdfFolder && pdfFolder.name === "CEF signed agreements" && pdfFolder.files.le
 ok(/Keep it secret\./.test(pdfFolder.files[0].html) && /Riya/.test(pdfFolder.files[0].html) && /CR-AAAA/.test(pdfFolder.files[0].html), "PDF has the text, teammates and ID");
 ok(T[1][c("Agreement PDF")] === "https://drive.example/1" && alert1[0].htmlBody.includes("drive.example/1"), "PDF link in the row and the alert");
 const sh = tabs["Cool roofs applications"];
-ok(sh.validation && sh.validation.list.join() === "New,Accepted,Contacted,Done,Withdrawn", "status dropdown");
-ok(sh.rules.length === 5 && sh.filter && sh.frozen.join() === "1,3", "colours, filter, frozen header");
+ok(sh.validation && sh.validation.list.join() === "New,Accepted,Contacted,Done,Dropped,Withdrawn", "status dropdown");
+ok(sh.rules.length === 6 && sh.filter && sh.frozen.join() === "1,3", "colours, filter, frozen header");
 // unverified (spam check failed): saved, but nobody emailed except the team inbox
 mails = []; post(appRow("CR-SPAM", "Bot", "bot@x.in", [], "spamspamspamspamspam", false));
 ok(mails.length === 1 && mails[0].subject.startsWith("[CEF"), "welcome turned off: only the team alert");
@@ -184,6 +185,23 @@ ok(VR.has("neel@x.in") && !VR.has("asha@x.in"), "team change adds and removes ac
 T[1][c("Status")] = "Withdrawn"; ctx.giveDataAccess(); ok(!VR.has("ravi@x.in") && T[1][c("Data access")] === "", "withdrawn team loses access"); T[1][c("Status")] = "Accepted";
 // 6b. emails look right
 ok(mails.length === 0 || true, "");
+// 6c. week 2 milestone: final locked without it; automatic drop after the deadline
+ok(triggers.length === 1 && triggers[0].getHandlerFunction() === "dropMissedWeek2" && +triggers[0].at === Date.parse("2027-01-10T23:59:00+05:30") + 300000, "automatic drop scheduled for 5 minutes after the deadline, once");
+ctx.giveDataAccess(); ok(triggers.length === 1, "never scheduled twice");
+const subOf = id => post({ secret: "s3cret", action: "submit", id, key: "kirankirankirankiran", sheet: "Submissions", appSheet: "Cool roofs applications", problem: "Cool roofs", headers: ["Problem", "Application ID", "Timing"], values: ["Cool roofs", id, "On time"], pairs: [], title: "t", link: "l" });
+ok(subOf("CR-DDDD").code === "no_checkin", "final submission refused without a milestone");
+alerts = []; ctx.dropMissedWeek2(); ok(alerts.some(a => a.includes("hasn’t passed yet")) && T.find(r => r[c("Application ID")] === "CR-DDDD")[c("Status")] === "Accepted", "nothing dropped before the deadline");
+const realNow = Date.now; Date.now = () => Date.parse("2027-01-11T00:05:00+05:30"); ctx.Date = Date;
+mails = []; VR.add("kiran@x.in"); T.find(r => r[c("Application ID")] === "CR-DDDD")[c("Data access")] = "Given";
+ctx.dropMissedWeek2({});   /* as the timer runs it */
+const RD = T.find(r => r[c("Application ID")] === "CR-DDDD"), RA = T.find(r => r[c("Application ID")] === "CR-AAAA");
+ok(RD[c("Status")] === "Dropped" && !VR.has("kiran@x.in") && RD[c("Data access")] === "", "team with no milestone dropped and loses data");
+ok(RA[c("Status")] === "Accepted", "team with a milestone stays in");
+ok(mails.some(m => m.to === "kiran@x.in" && m.subject.startsWith("You’re no longer in")), "dropped team is told");
+const dl = load({ id: "CR-DDDD", key: "kirankirankirankiran" }); ok(dl.ok && dl.team.dropped === true, "dropped team sees why on its team page");
+ok(subOf("CR-DDDD").code === "dropped", "dropped team can't hand in");
+mails = []; ctx.dropMissedWeek2({}); ok(mails.length === 0, "running again changes nothing");
+Date.now = realNow;
 // 7. other forms still work (community tab, alert skipped by NOTIFY_SKIP)
 mails = [];
 post({ secret: "s3cret", sheet: "Members", title: "Join", name: "Asha", email: "asha@x.in", headers: ["Full name"], values: ["Asha"], pairs: [], ack: { subject: "Welcome", first: "Asha", text: "Hi", site: "s" } });

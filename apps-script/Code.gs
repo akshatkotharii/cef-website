@@ -25,8 +25,9 @@
    After pasting a new version: Deploy > Manage deployments > pencil > Version: New version > Deploy.
    That keeps the same web-app address, so Cloudflare needs no change. */
 
-var STATUS = ["New", "Accepted", "Contacted", "Done", "Withdrawn"];
-var STATUS_COLOURS = { "New": "#E8F0FE", "Accepted": "#E6F4EA", "Contacted": "#FEF7E0", "Done": "#F1F3F4", "Withdrawn": "#FCE8E6" };
+var STATUS = ["New", "Accepted", "Contacted", "Done", "Dropped", "Withdrawn"];
+var STATUS_COLOURS = { "New": "#E8F0FE", "Accepted": "#E6F4EA", "Contacted": "#FEF7E0", "Done": "#F1F3F4", "Dropped": "#F4E0D9", "Withdrawn": "#FCE8E6" };
+var WEEK2_DUE = "2027-01-10T23:59:00+05:30";   /* the week 2 milestone deadline; teams without one are dropped after it */
 var APP_BASE = ["Submitted", "Status", "Notes", "Emails sent", "Data access", "Check-in", "Final submission", "Team key"];
 var EMAIL_COLS = ["Email", "Teammate 1 email", "Teammate 2 email"];
 var GREEN = "#13623C";
@@ -247,6 +248,7 @@ function auth(d, allowLogin) {
   }
   if (!ok) { cache.put(ck, String(fails + 1), 600); return { err: { ok: false, code: d.login ? "no_match" : "bad_key" } }; }
   if (a.g("Status") === "Withdrawn") return { err: { ok: false, code: "withdrawn" } };
+  if (a.g("Status") === "Dropped" && !allowLogin) return { err: { ok: false, code: "dropped" } };
   return { ss: ss, a: a };
 }
 function latest(ss, tab, id) {
@@ -269,6 +271,7 @@ function teamLoad(d) {
   return { ok: true, team: {
     id: d.id, key: a.g("Team key"), teamname: t.teamname, lead: t.lead, mates: t.mates,
     dataLink: a.g("Data access") ? (a.g("Private data link") || set[dataKey(d.sheet)] || "") : "", whatsapp: set["WhatsApp group link"] || "",
+    dropped: a.g("Status") === "Dropped",
     checkin: latest(x.ss, "Check-ins", d.id), submission: latest(x.ss, "Submissions", d.id) } };
 }
 
@@ -312,6 +315,8 @@ function teamUpdate(d) {
 /* week 2 check-in and final submission: one row per team, replaced if they send again */
 function teamForm(d) {
   var x = auth(d, false); if (x.err) return x.err;
+  /* the final submission only opens after the week 2 milestone */
+  if (d.action === "submit" && !findRowById(x.ss.getSheetByName("Check-ins") || { getLastRow: function () { return 0; } }, d.id)) return { ok: false, code: "no_checkin" };
   var ss = x.ss, a = x.a, t = teamOf(a), heads = (d.headers || []).concat(["Team", "Lead applicant", "Lead email"]), vals = (d.values || []).concat([t.teamname, t.lead.name, t.lead.email]);
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
@@ -328,7 +333,7 @@ function teamForm(d) {
     var c = col(a.have, d.action === "checkin" ? "Check-in" : "Final submission");
     if (c) a.sh.getRange(a.row, c).setValue((d.values[d.values.length - 1] === "Late" ? "Late, " : "") + stamp() + (times > 1 ? " (sent " + times + " times)" : ""));
   } finally { lock.releaseLock(); }
-  var label = d.action === "checkin" ? "week 2 check-in" : "final submission";
+  var label = d.action === "checkin" ? "week 2 milestone" : "final submission";
   alertTeam(ss, { sheet: d.sheet, title: d.title, name: t.lead.name, email: t.lead.email, pairs: (d.pairs || []).concat([["Team", teamLines(t)]]) }, times > 1 ? ["Sent again: replaces the earlier one"] : []);
   [t.lead].concat(t.mates).forEach(function (m) {
     sendMail(m.email, "Received: your " + label + " for " + d.problem + " (" + d.id + ")", "<p>Hi " + esc(first(m.name)) + ",</p><p>We’ve got your team’s " + label + (times > 1 ? ". It replaces the one sent earlier" : "") + ". Here’s a copy:</p>" + table(d.pairs) + button(d.link, "Open your team page"), "");
@@ -428,15 +433,15 @@ function welcomeAll(team, info, only) {
   var people = only || [team.lead].concat(team.mates);
   people.forEach(function (m) {
     var isLead = m.email === team.lead.email;
-    var dates = table([["Kick-off", info.kickoff], ["Week 2 check-in due", info.checkin], ["Final submission due", info.final], ["Review", "Week of " + info.review]]);
+    var dates = table([["Kick-off", info.kickoff], ["Week 2 milestone due (required)", info.checkin], ["Final submission due", info.final], ["Review", "Week of " + info.review]]);
     var inner = '<h1 style="margin:0 0 6px;font-size:24px;line-height:1.25;color:#111">You’re in, ' + esc(first(m.name)) + ".</h1>" +
       '<p style="margin:0;color:#444">' + (isLead ? "You’ve" : esc(team.lead.name) + " has") + " signed " + (isLead && !team.mates.length ? "up" : (team.teamname ? "team <b>" + esc(team.teamname) + "</b>" : "your team") + " up") +
       " for <b>" + esc(info.problem) + "</b>: " + esc(info.project) + "</p>" + idBox(info.id) +
-      "<p style=\"margin:0\">Your team page is where you see your team, change teammates, do the week 2 check-in and hand in your work. Sign in with the button below, or with your application ID and this email.</p>" +
+      "<p style=\"margin:0\">Your team page is where you see your team, change teammates, hand in the week 2 milestone and your final work. Sign in with the button below, or with your application ID and this email.</p>" +
       button(info.link, "Open your team page") +
       (team.mates.length ? section("Your team", esc(teamLines(team)).replace(/\n/g, "<br>")) : "") +
       section("Dates", dates) +
-      section("What happens next", "<ol style=\"margin:0;padding-left:20px\"><li>At kick-off you get view access to the confidential data, with this email address. The link appears on your team page.</li><li>Build for 4 weeks. Send a short check-in from your team page in week 2.</li><li>By the end of week 4, hand in a PDF report and your code on your team page (a short video is optional).</li><li>Present to the mentor in week 5.</li></ol>") +
+      section("What happens next", "<ol style=\"margin:0;padding-left:20px\"><li>At kick-off you get view access to the confidential data, with this email address. The link appears on your team page.</li><li>Build for 4 weeks. Hand in the required week 2 milestone on your team page; teams without it are dropped.</li><li>By the end of week 4, hand in a PDF report and your code on your team page (a short video is optional).</li><li>Present to the mentor in week 5.</li></ol>") +
       (info.mentor ? section("Your mentor", esc(info.mentor)) : "") +
       section("Participants’ WhatsApp group", wa ? '<a href="' + esc(wa) + '" style="color:' + GREEN + ';font-weight:bold">Join the group</a>' : "We’ll send the link before kick-off.") +
       section(isLead ? "What you agreed to" : "The rules you’re agreeing to", (isLead ? "" : "<p style=\"margin:0 0 6px\">" + esc(team.lead.name) + " confirmed you’ve read and agree to these. Please read them now.</p>") + agreementBlock(info.agree) +
@@ -483,9 +488,10 @@ function tidyAll() { SpreadsheetApp.getActiveSpreadsheet().getSheets().forEach(f
 /* ───────────── the CEF menu ───────────── */
 function onOpen() {
   SpreadsheetApp.getUi().createMenu("CEF")
-    .addItem("Send week 2 check-in reminders (teams that haven’t checked in)", "sendCheckinReminders")
+    .addItem("Send week 2 milestone reminders (teams that haven’t handed it in)", "sendCheckinReminders")
     .addItem("Send week 4 reminders (teams that haven’t handed in)", "sendReminders")
     .addItem("Give data access to all teams (at kick-off)", "giveDataAccess")
+    .addItem("Drop teams with no week 2 milestone (after 10 Jan)", "dropMissedWeek2")
     .addItem("Resend the welcome email to the selected rows", "resendSelected")
     .addSeparator()
     .addItem("Edit email wording and dates", "openTemplates")
@@ -501,6 +507,41 @@ function dataFolder(sheet) {
 }
 function grant(item, email) { try { item.addViewer(email); return true; } catch (e) { mailFailed(email, "Data access", e); return false; } }
 function revoke(item, email) { try { item.removeViewer(email); } catch (e) { } }
+/* after the week 2 deadline: every Accepted team without a milestone is marked Dropped, loses data access and is told.
+   Runs by itself just after the deadline (scheduled when you give data access), or from the CEF menu. Safe to run again. */
+function dropMissedWeek2(e) {
+  var manual = !e, ui = null; try { if (manual) ui = SpreadsheetApp.getUi(); } catch (x) { manual = false; }
+  if (Date.now() < Date.parse(WEEK2_DUE)) { if (ui) ui.alert("The week 2 deadline hasn’t passed yet (10 January, 11:59 pm IST). Nothing was changed."); return; }
+  var ss = SpreadsheetApp.getActiveSpreadsheet(), ci = ss.getSheetByName("Check-ins"), dropped = [], site = settings()["Website"] || "https://cleanenergyforum.in";
+  ss.getSheets().filter(function (sh) { return isAppTab(sh.getName()) && sh.getLastRow() > 1; }).forEach(function (sh) {
+    var have = headersOf(sh), data = sh.getRange(2, 1, sh.getLastRow() - 1, have.length).getValues(), folder = null, fetched = false;
+    data.forEach(function (r, i) {
+      var a = { g: function (h) { var k = have.indexOf(h); return k < 0 ? "" : String(r[k]).trim(); } };
+      if (a.g("Status") !== "Accepted") return;
+      if (ci && findRowById(ci, a.g("Application ID"))) return;
+      var t = teamOf(a), people = [t.lead].concat(t.mates);
+      sh.getRange(i + 2, col(have, "Status")).setValue("Dropped");
+      addNote(sh, i + 2, "Dropped " + stamp() + ": no week 2 milestone");
+      if (a.g("Data access")) { if (!fetched) { folder = dataFolder(sh.getName()); fetched = true; } if (folder) people.forEach(function (m) { revoke(folder, m.email); }); sh.getRange(i + 2, col(have, "Data access")).setValue(""); }
+      people.forEach(function (m) {
+        sendMail(m.email, "You’re no longer in " + sh.getName().replace(/ applications$/, "") + " (" + a.g("Application ID") + ")",
+          "<p>Hi " + esc(first(m.name)) + ",</p><p>Your team’s week 2 milestone wasn’t handed in by 10 January, 11:59 pm IST, so the team has been dropped from the project as the rules said, and access to the data has been removed.</p><p>Please delete any copies of the data you have. The confidentiality agreement still applies.</p><p>Thank you for taking part. We’ll share future projects with the community first: " + esc(site) + "/join/</p>", site);
+      });
+      logEmail(sh, i + 2, "dropped");
+      dropped.push(a.g("Application ID"));
+    });
+  });
+  if (ui) ui.alert(dropped.length ? "Dropped " + dropped.length + " team(s) with no week 2 milestone: " + dropped.join(", ") + "." : "Every Accepted team has handed in its milestone. Nobody was dropped.");
+}
+/* schedules dropMissedWeek2 for 5 minutes after the deadline, once */
+function scheduleWeek2Drop() {
+  try {
+    var has = ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === "dropMissedWeek2"; });
+    if (!has) ScriptApp.newTrigger("dropMissedWeek2").timeBased().at(new Date(Date.parse(WEEK2_DUE) + 5 * 60000)).create();
+    return true;
+  } catch (e) { mailFailed("(Schedule)", "Week 2 automatic drop", e); return false; }
+}
+
 /* kick-off: every member of every Accepted team gets view access to their problem's data folder; Withdrawn teams lose it */
 function giveDataAccess() {
   var ui = SpreadsheetApp.getUi(), ss = SpreadsheetApp.getActiveSpreadsheet(), done = 0, skipped = [], missing = [], mailed = 0, granted = [];
@@ -537,7 +578,8 @@ function giveDataAccess() {
       else skipped.push(a.g("Application ID"));
     });
   });
-  ui.alert((missing.length ? "Add these to the Settings tab first: " + missing.join(", ") + ".\n\n" : "") + "Gave data access to " + done + " team(s) and sent " + mailed + " kick-off email(s)." + (skipped.length ? " Couldn’t for: " + skipped.join(", ") + "." : ""));
+  var sched = scheduleWeek2Drop();
+  ui.alert((missing.length ? "Add these to the Settings tab first: " + missing.join(", ") + ".\n\n" : "") + "Gave data access to " + done + " team(s) and sent " + mailed + " kick-off email(s)." + (sched ? "\n\nTeams without a week 2 milestone will be dropped automatically on 11 January at 12:04 am." : "") + (skipped.length ? " Couldn’t for: " + skipped.join(", ") + "." : ""));
 }
 
 var DEFAULT_SETTINGS = [
@@ -549,9 +591,9 @@ var DEFAULT_SETTINGS = [
   ["Website", "https://cleanenergyforum.in"]];
 var DEFAULT_TEMPLATES = [
   ["kickoff", "Your data is ready: {problem} ({id})",
-    "Hi {first},\n\nIt’s kick-off for {problem}. Your team’s data is ready.\n\n1. Open your team page: {team_link}\n2. Press “Open the data”. It opens only for this email address ({email}), so sign in to Google with it if asked.\n3. Start with the Starter kit on the problem page: {problem_page}\n{call}\nYour week 2 check-in is due on 10 January, on your team page. Final hand-in is due on 24 January.\n\nThe data is confidential: don’t share it, publish it or paste it into AI tools.\n\nGood luck,\nClean Energy Forum"],
-  ["checkin", "Week 2 check-in: {problem} ({id})",
-    "Hi {first},\n\nIt’s week 2 on {problem}. Please send your team’s short check-in from your team page: what you’ve done, what’s next, and anything you’re stuck on. It takes 5 minutes.\n\n{team_link}\n\nClean Energy Forum"],
+    "Hi {first},\n\nIt’s kick-off for {problem}. Your team’s data is ready.\n\n1. Open your team page: {team_link}\n2. Press “Open the data”. It opens only for this email address ({email}), so sign in to Google with it if asked.\n3. Start with the Starter kit on the problem page: {problem_page}\n{call}\nYour week 2 milestone is due on 10 January, 11:59 pm IST, on your team page. It’s required: teams without it are dropped. Final hand-in is due on 24 January.\n\nThe data is confidential: don’t share it, publish it or paste it into AI tools.\n\nGood luck,\nClean Energy Forum"],
+  ["checkin", "Your week 2 milestone is due 10 January: {problem} ({id})",
+    "Hi {first},\n\nYour team’s week 2 milestone is due on 10 January at 11:59 pm IST. It’s required: teams without it are dropped from the project and lose access to the data. There’s no extension.\n\nWhat to hand in is on your team page: {team_link}\n\nClean Energy Forum"],
   ["reminder", "One week to go: {problem} ({id})",
     "Hi {first},\n\nOne week to go on {problem}. Hand in on your team page before the deadline:\n• your PDF report, 3 to 5 pages (required)\n• a link to your code, kept private and shared with the mentor\n• optional: a short demo video\n• {extra}\n\n{team_link}\n\nYou’ve got this,\nClean Energy Forum"]];
 
@@ -575,6 +617,10 @@ function setupTabs() {
 }
 /* older sheets keep the first wording of the reminder; bring it up to date once */
 function upgradeTemplates(tp) {
+  tp.getDataRange().getValues().forEach(function (r, i) {
+    var d = DEFAULT_TEMPLATES.filter(function (t) { return t[0] === r[0]; })[0];
+    if (d && /check-in/i.test(String(r[1]) + String(r[2]))) tp.getRange(i + 1, 2, 1, 2).setValues([[d[1], d[2]]]);   /* older check-in wording */
+  });
   var keys = tp.getDataRange().getValues().map(function (r) { return r[0]; });
   DEFAULT_TEMPLATES.forEach(function (t) { if (keys.indexOf(t[0]) < 0) tp.appendRow(t); });
   tp.getDataRange().getValues().forEach(function (r, i) { if (r[0] === "reminder" && /2-page write-up|3-minute demo video/.test(r[2])) tp.getRange(i + 1, 3).setValue(DEFAULT_TEMPLATES.filter(function (t) { return t[0] === "reminder"; })[0][2]); });
@@ -583,7 +629,7 @@ function openTemplates() { var t = setupTabs(); SpreadsheetApp.getActiveSpreadsh
 function settings() { var st = setupTabs().st, m = {}; st.getDataRange().getValues().slice(1).forEach(function (r) { m[r[0]] = r[1]; }); return m; }
 function template(key) { var tp = setupTabs().tp, t = null; tp.getDataRange().getValues().slice(1).forEach(function (r) { if (r[0] === key) t = { subject: r[1], body: r[2] }; }); return t; }
 
-function sendCheckinReminders() { sendTemplate("checkin", "check-in reminder", "Check-in"); }
+function sendCheckinReminders() { sendTemplate("checkin", "milestone reminder", "Check-in"); }
 function sendReminders() { sendTemplate("reminder", "week 4 reminder", "Final submission"); }
 
 /* emails every Accepted team that hasn't done the thing yet; never twice */

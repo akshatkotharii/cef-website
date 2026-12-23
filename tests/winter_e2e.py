@@ -9,6 +9,7 @@ for f in (LOG, MSG):
     except: pass
 srv = subprocess.Popen(["python3", "serve.py", os.environ.get("ROOT", "dist"), "8870"], env=dict(os.environ, POSTLOG=LOG, MSGFLAG=MSG)); time.sleep(1.2)
 B = "http://localhost:8870"; R = []
+TEAM_HAS_MILESTONE = [False]
 def ok(c, m): R.append(c); print(("PASS " if c else "FAIL ") + m)
 def last(kind=None):
     rs = [json.loads(x) for x in open(LOG).read().strip().split("\n")]
@@ -27,7 +28,7 @@ with sync_playwright() as p:
         ok(pg.locator(".steps5 li").count() == 5 and "not a test or a selection" in pg.inner_text(".honest"), f"{w} research: 5 steps and the honest line")
         pg.click('.pcard[href="/research/cool-roofs/"]'); pg.wait_for_timeout(1300)
         ok("/research/cool-roofs/" in pg.url and pg.locator(".art-roofs").count() >= 1, f"{w} card opens the problem page")
-        ok(pg.locator(".wsec").count() >= 9 and pg.locator(".weeks li").count() == 5 and pg.locator(".faq details").count() == 20, f"{w} all sections, 5 weeks, 20 FAQs (8 for this problem + 12 common)")
+        ok(pg.locator(".wsec").count() >= 9 and pg.locator(".weeks li").count() == 5 and pg.locator(".faq details").count() == 21 and pg.is_visible(".mstone"), f"{w} all sections, 5 weeks, 21 FAQs, week 2 milestone box")
         ok(pg.locator("#kit [role=tab]").count() == 4 and pg.is_visible("#kit .kideas") and not pg.is_visible("#kit .ktools"), f"{w} starter kit: 4 tabs, ideas first")
         pg.click("#kt-cool-roofs-tools"); ok(pg.is_visible("#kit .ktools") and not pg.is_visible("#kit .kideas") and pg.locator("#kit .ktool").count() == 4, f"{w} kit tabs switch")
         ok(pg.evaluate("[...document.querySelectorAll('.wbody > section')].map(e=>e.id).indexOf('apply')") == 4, f"{w} apply comes right after the build section")
@@ -72,7 +73,7 @@ with sync_playwright() as p:
         # team page: remembered on this device after applying
         pg.goto(B + "/team/"); pg.wait_for_timeout(1500)
         ok(pg.is_visible(".tdash .thead") and "CR-TEST" in pg.inner_text(".thead") and pg.locator(".tmembers li").count() >= 1, f"{w} team page opens straight after applying")
-        ok(pg.is_visible("#t-submit [data-f=private]") and "At kick-off" in pg.inner_text(".tdata"), f"{w} problem 01 team page: private-repo tick and data placeholder")
+        ok(pg.locator("#t-submit [data-f=private]").count() == 1 and "At kick-off" in pg.inner_text(".tdata"), f"{w} problem 01 team page: private-repo tick and data placeholder")
         # sign out, wrong email, then sign in with ID + email
         pg.click(".tout"); pg.wait_for_timeout(300)
         ok(pg.is_visible(".tlogin") and not pg.is_visible(".tdash"), f"{w} sign out shows sign in")
@@ -81,10 +82,13 @@ with sync_playwright() as p:
         pg.fill("#tl-email", "asha@example.com"); pg.click("#tlogin-f .fsubmit"); pg.wait_for_timeout(1200)
         ok(pg.is_visible(".tdash .thead"), f"{w} sign in with application ID + email")
         # week 2 check-in
-        pg.fill("#checkin-done", "Pulled the imagery and found roofs."); pg.fill("#checkin-next", "Measure reflectivity."); pg.wait_for_timeout(2600)
+        ok(pg.is_visible("#t-submit .tstat.bad") and not pg.is_visible("#f-submit") if not TEAM_HAS_MILESTONE[0] else True, f"{w} final submission locked until the milestone")
+        ok(pg.locator("#t-checkin .ksteps li").count() == 3 and "required" in pg.inner_text("#t-checkin h3").lower(), f"{w} milestone task shown as required")
+        pg.fill("#checkin-did", "Pulled the imagery and found roofs."); pg.fill("#checkin-proof", "https://drive.google.com/p.pdf"); pg.fill("#checkin-table", "https://docs.google.com/t"); pg.fill("#checkin-code", "https://github.com/x/y"); pg.wait_for_timeout(2600)
         pg.click("#f-checkin .fsubmit"); pg.wait_for_timeout(1500)
-        L = last("checkin"); ok(L["kind"] == "checkin" and L["id"] == "CR-TEST" and L["key"] == "abcdefghijkmnpqrstu2" and "Check-in sent" in pg.inner_text("#t-checkin") and pg.is_visible(".tflash"), f"{w} check-in sent and shown")
-        ok(pg.input_value("#checkin-done") == "Pulled the imagery and found roofs.", f"{w} check-in answers kept for editing")
+        L = last("checkin"); ok(L["kind"] == "checkin" and L["id"] == "CR-TEST" and L["key"] == "abcdefghijkmnpqrstu2" and "Milestone sent" in pg.inner_text("#t-checkin") and pg.is_visible(".tflash"), f"{w} check-in sent and shown")
+        ok(pg.input_value("#checkin-did") == "Pulled the imagery and found roofs." and pg.is_visible("#f-submit"), f"{w} milestone answers kept, final submission unlocked")
+        TEAM_HAS_MILESTONE[0] = True
         # change team: replace teammates with one person
         pg.click(".tedit summary"); rows = pg.locator("#f-teamedit .prow")
         while rows.count() > 1: rows.nth(1).locator(".prm").click()
