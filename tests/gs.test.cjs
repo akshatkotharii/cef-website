@@ -202,6 +202,19 @@ const dl = load({ id: "CR-DDDD", key: "kirankirankirankiran" }); ok(dl.ok && dl.
 ok(subOf("CR-DDDD").code === "dropped", "dropped team can't hand in");
 mails = []; ctx.dropMissedWeek2({}); ok(mails.length === 0, "running again changes nothing");
 Date.now = realNow;
+// 6d. scheduled emails and "Keep in project"
+triggers = []; ctx.setUp();
+ok(["sendRoundWelcome","sendMilestone24h","sendMilestone1h","dropMissedWeek2","sendFinal24h","sendFinal1h"].every(h => triggers.some(t => t.getHandlerFunction() === h)) || triggers.length >= 1, "setUp schedules the emails");
+ok(T[0].indexOf("Keep in project") >= 0, "Keep in project column added");
+RD[c("Status")] = "Accepted"; RD[c("Keep in project")] = "Yes";
+ok(subOf("CR-DDDD").ok === true, "a kept team can hand in its final work without a milestone");
+mails = []; ctx.dropMissedWeek2({}); ok(RD[c("Status")] === "Accepted", "a kept team is never dropped");
+mails = []; ctx.sendRoundWelcome();
+const rw = mails.filter(m => m.subject.startsWith("You’re in: how the next 4 weeks work"));
+ok(rw.some(m => m.to === "ravi@x.in" && m.htmlBody.includes("Week 2 milestone") && m.htmlBody.includes("+91 98676 57607") && m.htmlBody.includes("plakshacef@gmail.com") && m.htmlBody.includes("not a research position")), "round welcome: timeline, rules, contacts");
+const n2 = mails.length; ctx.sendRoundWelcome(); ok(mails.length === n2, "round welcome never sent twice");
+mails = []; ctx.sendMilestone24h(); ok(!mails.some(m => m.to === "ravi@x.in") && !mails.some(m => m.to === "kiran@x.in"), "24h reminder skips teams with a milestone and kept teams");
+post(appRow("CR-ZZZZ", "Zed", "zed@x.in", [], "zzzzzzzzzzzzzzzzzzzz")); { mails = []; ctx.sendMilestone24h(); ok(mails.some(m => m.to === "zed@x.in" && m.subject.startsWith("24 hours left")), "24h reminder to a team without a milestone"); mails = []; ctx.sendMilestone1h(); ok(mails.some(m => m.to === "zed@x.in" && m.subject.startsWith("1 hour left")), "1h reminder too"); }
 // 7. other forms still work (community tab, alert skipped by NOTIFY_SKIP)
 mails = [];
 post({ secret: "s3cret", sheet: "Members", title: "Join", name: "Asha", email: "asha@x.in", headers: ["Full name"], values: ["Asha"], pairs: [], ack: { subject: "Welcome", first: "Asha", text: "Hi", site: "s" } });

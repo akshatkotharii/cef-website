@@ -60,6 +60,128 @@ function doGet() {
 }
 /* Run this once from the editor (select it, press Run). Google asks for permission if email isn't allowed yet,
    then you get a test email. It's also in the CEF menu. */
+/* ───────────── one-time setup: run "setUp" once from the editor ───────────── */
+var PHONE = "+91 98676 57607", CONTACT = "plakshacef@gmail.com";
+var SCHEDULE = [   /* [function, when (IST)] */
+  ["sendRoundWelcome", "2026-12-24T00:05:00+05:30"],
+  ["sendMilestone24h", "2027-01-09T23:59:00+05:30"],
+  ["sendMilestone1h", "2027-01-10T22:59:00+05:30"],
+  ["dropMissedWeek2", "2027-01-11T00:04:00+05:30"],
+  ["sendFinal24h", "2027-01-23T23:59:00+05:30"],
+  ["sendFinal1h", "2027-01-24T22:59:00+05:30"]];
+function setUp() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet(), made = [];
+  ss.getSheets().filter(function (sh) { return isAppTab(sh.getName()); }).forEach(function (sh) { ensureHeaders(sh, ["Keep in project"]); });
+  var have = ScriptApp.getProjectTriggers().map(function (t) { return t.getHandlerFunction(); });
+  SCHEDULE.forEach(function (s) {
+    if (have.indexOf(s[0]) >= 0) return;
+    var at = new Date(Date.parse(s[1])); if (at.getTime() < Date.now()) { if (s[0] === "sendRoundWelcome") at = new Date(Date.now() + 60000); else return; }
+    ScriptApp.newTrigger(s[0]).timeBased().at(at).create(); made.push(s[0] + " at " + Utilities.formatDate(at, "Asia/Kolkata", "d MMM, h:mm a"));
+  });
+  var msg = "Set up. Scheduled emails:\n" + (made.length ? made.join("\n") : "(already scheduled)") + "\n\nTo keep a team in the project whatever happens, type Yes in its “Keep in project” column.";
+  try { SpreadsheetApp.getUi().alert(msg); } catch (e) { Logger.log(msg); }
+}
+function kept(a) { return /^(yes|y|true|keep)$/i.test(String(a.g("Keep in project") || "").trim()); }
+
+/* goes through every Accepted team (and kept teams), calling fn(team row) for those that match; never emails a team twice for the same label;
+   if Google's daily limit runs out, the rest are picked up by itself an hour later */
+function forTeams(label, handler, match, fn) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet(), sent = 0, left = false, ci = ss.getSheetByName("Check-ins"), sb = ss.getSheetByName("Submissions");
+  ss.getSheets().filter(function (sh) { return isAppTab(sh.getName()) && sh.getLastRow() > 1; }).forEach(function (sh) {
+    var have = headersOf(sh), data = sh.getRange(2, 1, sh.getLastRow() - 1, have.length).getValues();
+    data.forEach(function (r, i) {
+      if (left) return;
+      var a = { g: function (h) { var k = have.indexOf(h); return k < 0 ? "" : String(r[k]).trim(); } }, id = a.g("Application ID");
+      if (a.g("Status") !== "Accepted" || String(a.g("Emails sent")).indexOf(label) >= 0) return;
+      var info = { a: a, sh: sh, id: id, problem: sh.getName().replace(/ applications$/, ""), team: teamOf(a), milestone: !!(ci && findRowById(ci, id)), final: !!(sb && findRowById(sb, id)), kept: kept(a) };
+      if (!match(info)) return;
+      var people = [info.team.lead].concat(info.team.mates);
+      if (MailApp.getRemainingDailyQuota() < people.length) { left = true; return; }
+      people.forEach(function (m) { fn(info, m); sent++; });
+      logEmail(sh, i + 2, label);
+    });
+  });
+  if (left) { try { ScriptApp.newTrigger(handler).timeBased().after(60 * 60000).create(); } catch (e) { } }
+  return sent;
+}
+function linkOf(info) { var site = settings()["Website"] || "https://cleanenergyforum.in"; return site + "/team/#" + info.id + "." + info.a.g("Team key"); }
+function contactBlock() {
+  return section("Questions? Talk to us anytime", "Email <a href=\"mailto:" + CONTACT + "\" style=\"color:" + GREEN + "\">" + CONTACT + "</a> or call or WhatsApp <a href=\"tel:" + PHONE.replace(/\s/g, "") + "\" style=\"color:" + GREEN + "\">" + PHONE + "</a>.");
+}
+var MILESTONE = {
+  "Cool roofs": ["Pick 5 sites from the data and find the buildings on each plot.", "Measure the total roof area of each and compare it with the plot area.", "Hand in a 1 to 2 page progress PDF (with a map image of the 5 sites and their building outlines), a Google Sheet of the 5 sites, and your code link."],
+  "Clean air": ["Find 3 patterns in the indoor air data.", "Get a basic bot replying with one of your messages.", "Hand in a 1 to 2 page progress PDF (your 3 findings with a chart each), a link to try your bot, and your code link."]};
+var FINAL_EXTRA = { "Cool roofs": "a results table for your 20 sites (Google Sheet or CSV)", "Clean air": "a link to try your bot" };
+function list(items) { return "<ul style=\"margin:0;padding-left:20px\">" + items.map(function (x) { return "<li style=\"margin:0 0 6px\">" + x + "</li>"; }).join("") + "</ul>"; }
+
+/* 1. 12:05 am, 24 Dec: applications closed, you're in, how the next four weeks work */
+function sendRoundWelcome() {
+  return forTeams("round welcome", "sendRoundWelcome", function () { return true; }, function (info, m) {
+    var t = info.team, isLead = m.email === t.lead.email, ms = MILESTONE[info.problem] || [];
+    var timeline = table([
+      ["28 Dec", "Kick-off. You get view access to the confidential data, with this email address. The starter kit on your problem page tells you where to begin."],
+      ["Weeks 1 and 2", "Explore the data and build the first working piece."],
+      ["10 Jan, 11:59 pm", "Week 2 milestone (required). Teams that don’t hand it in are dropped automatically. We’ll remind you 24 hours and 1 hour before."],
+      ["Weeks 3 and 4", "Finish, test and write up."],
+      ["24 Jan, 11:59 pm", "Final hand-in: a PDF report, your code and " + (FINAL_EXTRA[info.problem] || "your results") + ". A short video is optional."],
+      ["Week of 25 Jan", "Review with the mentor: show what you built and get feedback."]]);
+    var inner = '<h1 style="margin:0 0 6px;font-size:24px;line-height:1.25;color:#111">Applications are closed. You’re in, ' + esc(first(m.name)) + ".</h1>" +
+      '<p style="margin:0;color:#444">Everyone who applied is taking part, including ' + (t.mates.length ? "your team" + (t.teamname ? ", <b>" + esc(t.teamname) + "</b>" : "") : "you") + ", on <b>" + esc(info.problem) + "</b>. Here’s exactly how the next four weeks work.</p>" +
+      idBox(info.id) + button(linkOf(info), "Open your team page") +
+      (t.mates.length ? section("Your team", esc(teamLines(t)).replace(/\n/g, "<br>")) : "") +
+      section("What this is", "<p style=\"margin:0\">A hands-on project, not a research position, an interview or a selection round. Nobody is ranked. You’ll learn to work with real data, build something that works and write it up clearly: skills you can use in other projects, internships and your own ideas. If your work stands out, the lab may invite you to keep working with them.</p>") +
+      section("How the four weeks work", timeline) +
+      section("Your week 2 milestone", list(ms.map(esc)) + "<p style=\"margin:8px 0 0\">It goes in on your team page. Late milestones can’t be accepted.</p>") +
+      section("The rules, in short", list([
+        "The data is confidential. Don’t share it, publish it or paste it into AI tools.",
+        "AI tools are welcome for code and ideas.",
+        "Keep your code private and share it only with the mentor.",
+        "Teams are up to 3 people. You can change teammates on your team page.",
+        "The week 2 milestone is required to stay in."])) +
+      section("Before kick-off", list(["Read your problem page and its starter kit.", "Make sure you can sign in to Google with this email address: the data opens only for it.", "Try one of the free tools in the starter kit."])) +
+      section("Want more?", "<p style=\"margin:0\">Join the Clean Energy Forum community to hear about future projects, events and ways to propose a problem of your own: <a href=\"https://cleanenergyforum.in/join/\" style=\"color:" + GREEN + "\">cleanenergyforum.in/join</a></p>") +
+      contactBlock();
+    sendMail(m.email, "You’re in: how the next 4 weeks work (" + info.problem + ", " + info.id + ")", inner, "");
+  });
+}
+/* 2. 24 hours before the milestone deadline: teams that haven't handed it in */
+function sendMilestone24h() {
+  return forTeams("milestone 24h", "sendMilestone24h", function (i) { return !i.milestone && !i.kept; }, function (info, m) {
+    var inner = '<h1 style="margin:0 0 6px;font-size:22px;color:#111">24 hours left for your week 2 milestone</h1>' +
+      "<p>Hi " + esc(first(m.name)) + ", your team hasn’t handed in its week 2 milestone for <b>" + esc(info.problem) + "</b> yet. It’s due <b>tomorrow, 10 January, at 11:59 pm IST</b>.</p>" +
+      section("What to hand in", list((MILESTONE[info.problem] || []).map(esc))) + button(linkOf(info), "Hand in on your team page") +
+      "<p>Stuck on part of it? Hand in what you have with a clear note on what’s left. Teams with no milestone at all are dropped at midnight and lose access to the data.</p>" + contactBlock();
+    sendMail(m.email, "24 hours left: your week 2 milestone (" + info.problem + ", " + info.id + ")", inner, "");
+  });
+}
+/* 3. 1 hour before: last call */
+function sendMilestone1h() {
+  return forTeams("milestone 1h", "sendMilestone1h", function (i) { return !i.milestone && !i.kept; }, function (info, m) {
+    var inner = '<h1 style="margin:0 0 6px;font-size:22px;color:#B3261E">1 hour left</h1>' +
+      "<p>Hi " + esc(first(m.name)) + ", your week 2 milestone for <b>" + esc(info.problem) + "</b> is due at <b>11:59 pm tonight</b>, and we don’t have it yet.</p>" +
+      "<p>At midnight, teams without a milestone are dropped from the project and lose access to the data. Hand in now, even if it isn’t perfect.</p>" +
+      button(linkOf(info), "Hand in now") + contactBlock();
+    sendMail(m.email, "1 hour left: hand in your week 2 milestone (" + info.id + ")", inner, "");
+  });
+}
+/* 4. 24 hours and 1 hour before the final hand-in */
+function sendFinal24h() {
+  return forTeams("final 24h", "sendFinal24h", function (i) { return !i.final && (i.milestone || i.kept); }, function (info, m) {
+    var inner = '<h1 style="margin:0 0 6px;font-size:22px;color:#111">24 hours left for your final hand-in</h1>' +
+      "<p>Hi " + esc(first(m.name)) + ", your final hand-in for <b>" + esc(info.problem) + "</b> is due <b>tomorrow, 24 January, at 11:59 pm IST</b>.</p>" +
+      section("What to hand in", list(["Your PDF report, 3 to 5 pages (required)", "A link to your code, kept private and shared with the mentor", esc(FINAL_EXTRA[info.problem] || "Your results"), "Optional: a short demo video"])) +
+      button(linkOf(info), "Hand in on your team page") + contactBlock();
+    sendMail(m.email, "24 hours left: your final hand-in (" + info.problem + ", " + info.id + ")", inner, "");
+  });
+}
+function sendFinal1h() {
+  return forTeams("final 1h", "sendFinal1h", function (i) { return !i.final && (i.milestone || i.kept); }, function (info, m) {
+    var inner = '<h1 style="margin:0 0 6px;font-size:22px;color:#B3261E">1 hour left</h1><p>Hi ' + esc(first(m.name)) + ", your final hand-in for <b>" + esc(info.problem) + "</b> is due at <b>11:59 pm tonight</b>. Hand in what you have: the PDF report and your code link are what matter most.</p>" +
+      button(linkOf(info), "Hand in now") + contactBlock();
+    sendMail(m.email, "1 hour left: your final hand-in (" + info.id + ")", inner, "");
+  });
+}
+
 function testEmail() {
   var me = Session.getEffectiveUser().getEmail(), left = MailApp.getRemainingDailyQuota();
   MailApp.sendEmail(me, "Clean Energy Forum: test email", "Email works. Emails left today: " + left);
@@ -316,7 +438,7 @@ function teamUpdate(d) {
 function teamForm(d) {
   var x = auth(d, false); if (x.err) return x.err;
   /* the final submission only opens after the week 2 milestone */
-  if (d.action === "submit" && !findRowById(x.ss.getSheetByName("Check-ins") || { getLastRow: function () { return 0; } }, d.id)) return { ok: false, code: "no_checkin" };
+  if (d.action === "submit" && !kept(x.a) && !findRowById(x.ss.getSheetByName("Check-ins") || { getLastRow: function () { return 0; } }, d.id)) return { ok: false, code: "no_checkin" };
   var ss = x.ss, a = x.a, t = teamOf(a), heads = (d.headers || []).concat(["Team", "Lead applicant", "Lead email"]), vals = (d.values || []).concat([t.teamname, t.lead.name, t.lead.email]);
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
@@ -492,6 +614,7 @@ function onOpen() {
     .addItem("Send week 4 reminders (teams that haven’t handed in)", "sendReminders")
     .addItem("Give data access to all teams (at kick-off)", "giveDataAccess")
     .addItem("Drop teams with no week 2 milestone (after 10 Jan)", "dropMissedWeek2")
+    .addItem("Set up scheduled emails (run once)", "setUp")
     .addItem("Resend the welcome email to the selected rows", "resendSelected")
     .addSeparator()
     .addItem("Edit email wording and dates", "openTemplates")
@@ -518,7 +641,7 @@ function dropMissedWeek2(e) {
     data.forEach(function (r, i) {
       var a = { g: function (h) { var k = have.indexOf(h); return k < 0 ? "" : String(r[k]).trim(); } };
       if (a.g("Status") !== "Accepted") return;
-      if (ci && findRowById(ci, a.g("Application ID"))) return;
+      if (kept(a) || (ci && findRowById(ci, a.g("Application ID")))) return;   /* "Keep in project" = Yes overrides the rule */
       var t = teamOf(a), people = [t.lead].concat(t.mates);
       sh.getRange(i + 2, col(have, "Status")).setValue("Dropped");
       addNote(sh, i + 2, "Dropped " + stamp() + ": no week 2 milestone");
@@ -566,7 +689,7 @@ function giveDataAccess() {
       if (a.g("Status") !== "Accepted" || a.g("Data access")) return;
       var ok = people.filter(function (m) { return grant(folder, m.email); }).length;
       if (ok) { cell.setValue("Given " + stamp() + (ok < people.length ? " (" + (people.length - ok) + " failed, see Email problems)" : "")); done++;
-        if (kt) people.forEach(function (m) {
+        if (kt && String(a.g("Emails sent")).indexOf("kick-off") < 0) people.forEach(function (m) {
           var vars = { first: first(m.name), name: m.name, email: m.email, problem: sh.getName().replace(/ applications$/, ""), id: a.g("Application ID"),
             team_link: site + "/team/#" + a.g("Application ID") + "." + a.g("Team key"), problem_page: a.g("Project page") || site + "/research/", site: site,
             call: set["Kick-off call link (optional)"] ? "\nKick-off call: " + set["Kick-off call link (optional)"] + "\n" : "" };
