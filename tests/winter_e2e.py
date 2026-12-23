@@ -9,6 +9,7 @@ for f in (LOG, MSG):
     except: pass
 srv = subprocess.Popen(["python3", "serve.py", os.environ.get("ROOT", "dist"), "8870"], env=dict(os.environ, POSTLOG=LOG, MSGFLAG=MSG)); time.sleep(1.2)
 B = "http://localhost:8870"; R = []
+FAKE_NOW = """(()=>{const D=Date,t=D.parse('2026-12-20T12:00:00+05:30'),o=D.now();const N=function(...a){return a.length?new D(...a):new D(t+(D.now()-o))};N.now=()=>t+(D.now()-o);N.parse=D.parse;N.UTC=D.UTC;N.prototype=D.prototype;window.Date=N})()"""
 TEAM_HAS_MILESTONE = [False]
 def ok(c, m): R.append(c); print(("PASS " if c else "FAIL ") + m)
 def last(kind=None):
@@ -22,7 +23,7 @@ def fill_solo(pg, name="Ravi Kumar"):
 with sync_playwright() as p:
     b = p.chromium.launch()
     for w in (1280, 390):
-        ctx = b.new_context(viewport={"width": w, "height": 860}); pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
+        ctx = b.new_context(viewport={"width": w, "height": 860}); ctx.add_init_script(FAKE_NOW); pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
         pg.goto(B + "/research/?ref=whatsapp"); pg.wait_for_timeout(1500)
         ok(pg.locator(".pcard").count() == 2 and "Applications close in" in pg.inner_text(".rbanner .cdown"), f"{w} research: two cards and a live countdown")
         ok(pg.locator(".steps5 li").count() == 5 and "not a test or a selection" in pg.inner_text(".honest"), f"{w} research: 5 steps and the honest line")
@@ -102,7 +103,7 @@ with sync_playwright() as p:
         pg.check("#submit-private"); pg.click("#f-submit .fsubmit"); pg.wait_for_timeout(1500)
         L = last("submit"); ok(L["kind"] == "submit" and L["private"] is True and "Final submission sent" in pg.inner_text("#t-submit"), f"{w} final submission sent")
         # the emailed link opens the page on a fresh device and leaves the address bar clean
-        c2 = b.new_context(viewport={"width": w, "height": 860}); p2 = c2.new_page(); p2.goto(B + "/team/#CR-TEST.abcdefghijkmnpqrstu2"); p2.wait_for_timeout(1500)
+        c2 = b.new_context(viewport={"width": w, "height": 860}); c2.add_init_script(FAKE_NOW); p2 = c2.new_page(); p2.goto(B + "/team/#CR-TEST.abcdefghijkmnpqrstu2"); p2.wait_for_timeout(1500)
         ok(p2.is_visible(".tdash .thead") and "#" not in p2.url, f"{w} emailed link signs in and hides the key")
         p2.goto(B + "/team/"); p2.wait_for_timeout(1200); ok(p2.is_visible(".tdash .thead"), f"{w} stays signed in on return")
         p2.evaluate("localStorage.setItem('cef-team',JSON.stringify({id:'CR-TEST',key:'zzzzzzzzzzzzzzzzzzzz'}))"); p2.reload(); p2.wait_for_timeout(1200)
