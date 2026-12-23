@@ -171,7 +171,9 @@ ok(alerts.some(a => a.includes("Cool roofs data folder link")), "asks for the fo
 const ST = tabs.Settings.g, setRow = k => ST.findIndex(r => r[0] === k);
 ST[setRow("Cool roofs data folder link")][1] = "https://drive.google.com/drive/folders/FOLDERcoolroofs0000000000000";
 ST[setRow("Clean air data folder link")][1] = "https://drive.google.com/drive/folders/FOLDERcleanair00000000000000";
-driveFail = "kiran@x.in"; alerts = []; ctx.giveDataAccess();
+driveFail = "kiran@x.in"; alerts = []; mails = []; ctx.giveDataAccess();
+ok(mails.some(m => m.to === "ravi@x.in" && m.subject.startsWith("Your data is ready") && m.htmlBody.includes("/team/#CR-AAAA.")) && !mails.some(m => m.to === "bot@x.in"), "kick-off email to accepted members with their team link");
+const mk = mails.length; ctx.giveDataAccess(); ok(mails.length === mk, "kick-off email never sent twice");
 const VR = viewers["FOLDERcoolroofs0000000000000"];
 ok(VR.has("ravi@x.in") && VR.has("riya@x.in") && VR.has("asha@x.in") && !VR.has("bot@x.in") && !VR.has("dev@x.in"), "accepted members get access, withdrawn and removed don't");
 ok(String(T[1][c("Data access")]).startsWith("Given") && T[2][c("Data access")] === "" && viewers["FOLDERcleanair00000000000000"].has("ravi@x.in"), "rows marked, both problems");

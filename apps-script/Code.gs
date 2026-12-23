@@ -199,7 +199,7 @@ function agreementPdf(d) {
       'table{border-collapse:collapse;width:100%;margin:8px 0 18px}td,th{border:1px solid #ccc;padding:7px 9px;text-align:left;vertical-align:top;font-size:11pt}th{background:#F1F0EC;width:32%}' +
       '.text{border-left:4px solid ' + GREEN + ';background:#F7F6F2;padding:14px 16px;margin:10px 0 22px}.sig{font-family:"Brush Script MT",cursive;font-size:22pt;margin:6px 0 0}.small{color:#666;font-size:9.5pt}</style></head><body>' +
       '<div class="bar"></div><img src="' + esc(site) + '/img/clean-energy-forum-logo-512.png" width="60" height="60" alt=""><h1>' + esc(ag.title) + "</h1>" +
-      '<p class="sub">Clean Energy Forum, powered by IVCCE &middot; ' + esc(app.problem) + ": " + esc(app.project) + "</p>" +
+      '<p class="sub">Clean Energy Forum, powered by Indorama Ventures Center for Clean Energy &middot; ' + esc(app.problem) + ": " + esc(app.project) + "</p>" +
       "<table><tr><th>Application ID</th><td>" + esc(app.id) + "</td></tr><tr><th>Agreement version</th><td>" + esc(ag.id) + "</td></tr>" +
       "<tr><th>Signed by</th><td>" + esc(d.name) + " (" + esc(d.email) + ")</td></tr>" + (app.org ? "<tr><th>College or organisation</th><td>" + esc(app.org) + "</td></tr>" : "") +
       "<tr><th>Date and time</th><td>" + esc(when) + "</td></tr>" + (app.teamname ? "<tr><th>Team</th><td>" + esc(app.teamname) + "</td></tr>" : "") + "</table>" +
@@ -397,7 +397,7 @@ function wrap(inner, site) {
     '<table role="presentation" cellpadding="0" cellspacing="0" align="center" style="width:100%;max-width:600px;margin:0 auto;border-collapse:collapse">' +
     '<tr><td style="background:' + GREEN + ';padding:20px 28px;border-radius:16px 16px 0 0">' +
     '<table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="background:#ffffff;border-radius:10px;padding:6px"><img src="' + esc(site) + '/img/clean-energy-forum-logo-512.png" width="44" height="44" alt="Clean Energy Forum" style="display:block;border:0"></td>' +
-    '<td style="padding-left:14px;font-family:Arial,Helvetica,sans-serif;color:#ffffff"><div style="font-size:17px;font-weight:bold">Clean Energy Forum</div><div style="font-size:12px;opacity:.85">Powered by IVCCE</div></td></tr></table></td></tr>' +
+    '<td style="padding-left:14px;font-family:Arial,Helvetica,sans-serif;color:#ffffff"><div style="font-size:17px;font-weight:bold">Clean Energy Forum</div><div style="font-size:12px;opacity:.85">Powered by Indorama Ventures Center for Clean Energy</div></td></tr></table></td></tr>' +
     '<tr><td style="background:#ffffff;padding:28px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#222;border-radius:0 0 16px 16px">' + inner +
     '<p style="margin:26px 0 0;color:#444">Clean Energy Forum</p></td></tr>' +
     '<tr><td style="padding:16px 8px;text-align:center;font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#777">' +
@@ -503,7 +503,17 @@ function grant(item, email) { try { item.addViewer(email); return true; } catch 
 function revoke(item, email) { try { item.removeViewer(email); } catch (e) { } }
 /* kick-off: every member of every Accepted team gets view access to their problem's data folder; Withdrawn teams lose it */
 function giveDataAccess() {
-  var ui = SpreadsheetApp.getUi(), ss = SpreadsheetApp.getActiveSpreadsheet(), done = 0, skipped = [], missing = [];
+  var ui = SpreadsheetApp.getUi(), ss = SpreadsheetApp.getActiveSpreadsheet(), done = 0, skipped = [], missing = [], mailed = 0, granted = [];
+  var set = settings(), kt = template("kickoff"), site = set["Website"] || "https://cleanenergyforum.in";
+  /* count first, so the day's email limit is never hit halfway */
+  var need = 0;
+  ss.getSheets().filter(function (sh) { return isAppTab(sh.getName()) && sh.getLastRow() > 1; }).forEach(function (sh) {
+    var have = headersOf(sh), data = sh.getRange(2, 1, sh.getLastRow() - 1, have.length).getValues();
+    data.forEach(function (r) { var g = function (h) { var k = have.indexOf(h); return k < 0 ? "" : String(r[k]).trim(); };
+      if (g("Status") === "Accepted" && !g("Data access")) need += 1 + (g("Teammate 1 email") ? 1 : 0) + (g("Teammate 2 email") ? 1 : 0); });
+  });
+  if (need > MailApp.getRemainingDailyQuota()) { ui.alert("That’s " + need + " kick-off emails, more than today’s remaining Google limit (" + MailApp.getRemainingDailyQuota() + "). Run this again tomorrow, or ask for a higher limit."); return; }
+  if (need && ui.alert("Give data access and send the kick-off email?", need + " people will get view access to their problem’s data folder and one email each.", ui.ButtonSet.YES_NO) !== ui.Button.YES) return;
   ss.getSheets().filter(function (sh) { return isAppTab(sh.getName()) && sh.getLastRow() > 1; }).forEach(function (sh) {
     var folder = dataFolder(sh.getName());
     if (!folder) { missing.push(dataKey(sh.getName())); return; }
@@ -514,11 +524,20 @@ function giveDataAccess() {
       if (a.g("Status") === "Withdrawn") { if (a.g("Data access")) { people.forEach(function (m) { revoke(folder, m.email); }); cell.setValue(""); } return; }
       if (a.g("Status") !== "Accepted" || a.g("Data access")) return;
       var ok = people.filter(function (m) { return grant(folder, m.email); }).length;
-      if (ok) { cell.setValue("Given " + stamp() + (ok < people.length ? " (" + (people.length - ok) + " failed, see Email problems)" : "")); done++; }
+      if (ok) { cell.setValue("Given " + stamp() + (ok < people.length ? " (" + (people.length - ok) + " failed, see Email problems)" : "")); done++;
+        if (kt) people.forEach(function (m) {
+          var vars = { first: first(m.name), name: m.name, email: m.email, problem: sh.getName().replace(/ applications$/, ""), id: a.g("Application ID"),
+            team_link: site + "/team/#" + a.g("Application ID") + "." + a.g("Team key"), problem_page: a.g("Project page") || site + "/research/", site: site,
+            call: set["Kick-off call link (optional)"] ? "\nKick-off call: " + set["Kick-off call link (optional)"] + "\n" : "" };
+          var fill = function (s) { return String(s).replace(/\{(\w+)\}/g, function (mm, k) { return vars[k] != null ? vars[k] : mm; }); };
+          if (sendMail(m.email, fill(kt.subject), esc(fill(kt.body)).replace(/\n/g, "<br>").replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" style="color:' + GREEN + '">$1</a>'), site)) mailed++;
+        });
+        logEmail(sh, i + 2, "kick-off");
+      }
       else skipped.push(a.g("Application ID"));
     });
   });
-  ui.alert((missing.length ? "Add these to the Settings tab first: " + missing.join(", ") + ".\n\n" : "") + "Gave data access to " + done + " team(s)." + (skipped.length ? " Couldn’t for: " + skipped.join(", ") + "." : ""));
+  ui.alert((missing.length ? "Add these to the Settings tab first: " + missing.join(", ") + ".\n\n" : "") + "Gave data access to " + done + " team(s) and sent " + mailed + " kick-off email(s)." + (skipped.length ? " Couldn’t for: " + skipped.join(", ") + "." : ""));
 }
 
 var DEFAULT_SETTINGS = [
@@ -526,8 +545,11 @@ var DEFAULT_SETTINGS = [
   ["Cool roofs data folder link", ""],
   ["Clean air data folder link", ""],
   ["Signed agreements folder link", ""],
+  ["Kick-off call link (optional)", ""],
   ["Website", "https://cleanenergyforum.in"]];
 var DEFAULT_TEMPLATES = [
+  ["kickoff", "Your data is ready: {problem} ({id})",
+    "Hi {first},\n\nIt’s kick-off for {problem}. Your team’s data is ready.\n\n1. Open your team page: {team_link}\n2. Press “Open the data”. It opens only for this email address ({email}), so sign in to Google with it if asked.\n3. Start with the Starter kit on the problem page: {problem_page}\n{call}\nYour week 2 check-in is due on 10 January, on your team page. Final hand-in is due on 24 January.\n\nThe data is confidential: don’t share it, publish it or paste it into AI tools.\n\nGood luck,\nClean Energy Forum"],
   ["checkin", "Week 2 check-in: {problem} ({id})",
     "Hi {first},\n\nIt’s week 2 on {problem}. Please send your team’s short check-in from your team page: what you’ve done, what’s next, and anything you’re stuck on. It takes 5 minutes.\n\n{team_link}\n\nClean Energy Forum"],
   ["reminder", "One week to go: {problem} ({id})",
@@ -553,7 +575,9 @@ function setupTabs() {
 }
 /* older sheets keep the first wording of the reminder; bring it up to date once */
 function upgradeTemplates(tp) {
-  tp.getDataRange().getValues().forEach(function (r, i) { if (r[0] === "reminder" && /2-page write-up|3-minute demo video/.test(r[2])) tp.getRange(i + 1, 3).setValue(DEFAULT_TEMPLATES[1][2]); });
+  var keys = tp.getDataRange().getValues().map(function (r) { return r[0]; });
+  DEFAULT_TEMPLATES.forEach(function (t) { if (keys.indexOf(t[0]) < 0) tp.appendRow(t); });
+  tp.getDataRange().getValues().forEach(function (r, i) { if (r[0] === "reminder" && /2-page write-up|3-minute demo video/.test(r[2])) tp.getRange(i + 1, 3).setValue(DEFAULT_TEMPLATES.filter(function (t) { return t[0] === "reminder"; })[0][2]); });
 }
 function openTemplates() { var t = setupTabs(); SpreadsheetApp.getActiveSpreadsheet().setActiveSheet(t.tp); }
 function settings() { var st = setupTabs().st, m = {}; st.getDataRange().getValues().slice(1).forEach(function (r) { m[r[0]] = r[1]; }); return m; }
