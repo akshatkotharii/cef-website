@@ -106,7 +106,7 @@ function forTeams(label, handler, match, fn) {
 }
 function linkOf(info) { var site = settings()["Website"] || "https://cleanenergyforum.in"; return site + "/team/#" + info.id + "." + info.a.g("Team key"); }
 function contactBlock() {
-  return section("Questions? Talk to us anytime", "Email <a href=\"mailto:" + CONTACT + "\" style=\"color:" + GREEN + "\">" + CONTACT + "</a> or call or WhatsApp <a href=\"tel:" + PHONE.replace(/\s/g, "") + "\" style=\"color:" + GREEN + "\">" + PHONE + "</a>.");
+  return section("Questions? Talk to us anytime", "Email <a class=\"e-link\" href=\"mailto:" + CONTACT + "\" style=\"color:" + GREEN + "\">" + CONTACT + "</a> or call or WhatsApp <a class=\"e-link\" href=\"tel:" + PHONE.replace(/\s/g, "") + "\" style=\"color:" + GREEN + "\">" + PHONE + "</a>.");
 }
 var MILESTONE = {
   "Cool roofs": ["Pick 5 sites from the data and find the buildings on each plot.", "Measure the total roof area of each and compare it with the plot area.", "Hand in a 1 to 2 page progress PDF (with a map image of the 5 sites and their building outlines), a Google Sheet of the 5 sites, and your code link."],
@@ -114,61 +114,65 @@ var MILESTONE = {
 var FINAL_EXTRA = { "Cool roofs": "a results table for your 20 sites (Google Sheet or CSV)", "Clean air": "a link to try your bot" };
 function list(items) { return "<ul style=\"margin:0;padding-left:20px\">" + items.map(function (x) { return "<li style=\"margin:0 0 6px\">" + x + "</li>"; }).join("") + "</ul>"; }
 
+var STEPS = function (problem) { return [
+  ["28 Dec", "Kick-off", "You get view access to the confidential data, with this email address. The starter kit on your problem page shows where to begin."],
+  ["Weeks 1 and 2", "Explore and build", "Explore the data and build your first working piece."],
+  ["10 Jan, 11:59 pm IST", "Week 2 milestone: required", "Hand it in on your team page. Teams without it are dropped. We’ll remind you 24 hours and 1 hour before.", true],
+  ["Weeks 3 and 4", "Finish", "Finish, test and write up."],
+  ["24 Jan, 11:59 pm IST", "Final hand-in", "A PDF report, your code and " + (FINAL_EXTRA[problem] || "your results") + ". A short video is optional."],
+  ["Week of 25 Jan", "Review", "Show the mentor what you built and get feedback."]]; };
+function p(text) { return '<p style="margin:0 0 10px">' + text + "</p>"; }
+
 /* 1. 12:05 am, 24 Dec: applications closed, you're in, how the next four weeks work */
 function sendRoundWelcome() {
   return forTeams("round welcome", "sendRoundWelcome", function () { return true; }, function (info, m) {
-    var t = info.team, isLead = m.email === t.lead.email, ms = MILESTONE[info.problem] || [];
-    var timeline = table([
-      ["28 Dec", "Kick-off. You get view access to the confidential data, with this email address. The starter kit on your problem page tells you where to begin."],
-      ["Weeks 1 and 2", "Explore the data and build the first working piece."],
-      ["10 Jan, 11:59 pm", "Week 2 milestone (required). Teams that don’t hand it in are dropped automatically. We’ll remind you 24 hours and 1 hour before."],
-      ["Weeks 3 and 4", "Finish, test and write up."],
-      ["24 Jan, 11:59 pm", "Final hand-in: a PDF report, your code and " + (FINAL_EXTRA[info.problem] || "your results") + ". A short video is optional."],
-      ["Week of 25 Jan", "Review with the mentor: show what you built and get feedback."]]);
-    var inner = '<h1 style="margin:0 0 6px;font-size:24px;line-height:1.25;color:#111">Applications are closed. You’re in, ' + esc(first(m.name)) + ".</h1>" +
-      '<p style="margin:0;color:#444">Everyone who applied is taking part, including ' + (t.mates.length ? "your team" + (t.teamname ? ", <b>" + esc(t.teamname) + "</b>" : "") : "you") + ", on <b>" + esc(info.problem) + "</b>. Here’s exactly how the next four weeks work.</p>" +
+    var t = info.team, ms = MILESTONE[info.problem] || [];
+    var inner = banner(info.problem) +
+      '<h1 class="e-h" style="margin:0 0 6px;font-size:24px;line-height:1.25;color:#111">Applications are closed. You’re in, ' + esc(first(m.name)) + ".</h1>" +
+      '<p class="e-muted" style="margin:0;color:#444">Everyone who applied is taking part, including ' + (t.mates.length ? "your team" + (t.teamname ? ", <b>" + esc(t.teamname) + "</b>" : "") : "you") + ". Here’s exactly how the next four weeks work.</p>" +
       idBox(info.id) + button(linkOf(info), "Open your team page") +
       (t.mates.length ? section("Your team", esc(teamLines(t)).replace(/\n/g, "<br>")) : "") +
-      section("What this is", "<p style=\"margin:0\">A hands-on project, not a research position, an interview or a selection round. Nobody is ranked. You’ll learn to work with real data, build something that works and write it up clearly: skills you can use in other projects, internships and your own ideas. If your work stands out, the lab may invite you to keep working with them.</p>") +
-      section("How the four weeks work", timeline) +
-      section("Your week 2 milestone", list(ms.map(esc)) + "<p style=\"margin:8px 0 0\">It goes in on your team page. Late milestones can’t be accepted.</p>") +
-      section("The rules, in short", list([
-        "The data is confidential. Don’t share it, publish it or paste it into AI tools.",
-        "AI tools are welcome for code and ideas.",
-        "Keep your code private and share it only with the mentor.",
-        "Teams are up to 3 people. You can change teammates on your team page.",
-        "The week 2 milestone is required to stay in."])) +
+      section("What this is", p("<b>This is a hands-on project, not a research position, an interview or a selection round.</b> Nobody is ranked. You’ll learn to work with real data, build something that works and write it up clearly: skills you can use in other projects, internships and your own ideas. If your work stands out, the lab may invite you to keep working with them.")) +
+      callout("warn", "Two rules that matter from day one", list([
+        "<b>The week 2 milestone is required.</b> If your team hasn’t handed it in by 10 January, 11:59 pm IST, the team is dropped automatically and loses access to the data. Late milestones can’t be accepted.",
+        "<b>The data is confidential.</b> Don’t share it, publish it or paste it into AI tools. Breaking this ends your participation."])) +
+      section("How the four weeks work", timeline(STEPS(info.problem), 0)) +
+      section("Your week 2 milestone", list(ms.map(esc))) +
+      section("Other rules", list(["AI tools are welcome for code and ideas.", "Keep your code private and share it only with the mentor.", "Teams are up to 3 people. You can change teammates on your team page."])) +
       section("Before kick-off", list(["Read your problem page and its starter kit.", "Make sure you can sign in to Google with this email address: the data opens only for it.", "Try one of the free tools in the starter kit."])) +
-      section("Want more?", "<p style=\"margin:0\">Join the Clean Energy Forum community to hear about future projects, events and ways to propose a problem of your own: <a href=\"https://cleanenergyforum.in/join/\" style=\"color:" + GREEN + "\">cleanenergyforum.in/join</a></p>") +
+      section("Want more?", p('Join the Clean Energy Forum community to hear about future projects and events, or to propose a problem of your own: <a class="e-link" href="https://cleanenergyforum.in/join/" style="color:' + GREEN + '">cleanenergyforum.in/join</a>')) +
       contactBlock();
     sendMail(m.email, "You’re in: how the next 4 weeks work (" + info.problem + ", " + info.id + ")", inner, "");
   });
 }
-/* 2. 24 hours before the milestone deadline: teams that haven't handed it in */
+/* 2. 24 hours before the milestone deadline: only teams that haven't handed it in */
 function sendMilestone24h() {
   return forTeams("milestone 24h", "sendMilestone24h", function (i) { return !i.milestone && !i.kept; }, function (info, m) {
-    var inner = '<h1 style="margin:0 0 6px;font-size:22px;color:#111">24 hours left for your week 2 milestone</h1>' +
-      "<p>Hi " + esc(first(m.name)) + ", your team hasn’t handed in its week 2 milestone for <b>" + esc(info.problem) + "</b> yet. It’s due <b>tomorrow, 10 January, at 11:59 pm IST</b>.</p>" +
+    var inner = banner(info.problem) + '<h1 class="e-h" style="margin:0 0 6px;font-size:22px;color:#111">24 hours left for your week 2 milestone</h1>' +
+      p("Hi " + esc(first(m.name)) + ", we don’t have your team’s week 2 milestone yet. It’s due <b>tomorrow, 10 January, at 11:59 pm IST</b>.") +
+      bar("Time used: 13 of 14 days", 13 / 14, "#E0A500") +
       section("What to hand in", list((MILESTONE[info.problem] || []).map(esc))) + button(linkOf(info), "Hand in on your team page") +
-      "<p>Stuck on part of it? Hand in what you have with a clear note on what’s left. Teams with no milestone at all are dropped at midnight and lose access to the data.</p>" + contactBlock();
+      callout("warn", "Stuck on part of it?", p("Hand in what you have, with a clear note on what’s left. A partial milestone keeps your team in; no milestone means the team is dropped at midnight and loses access to the data.")) +
+      contactBlock();
     sendMail(m.email, "24 hours left: your week 2 milestone (" + info.problem + ", " + info.id + ")", inner, "");
   });
 }
-/* 3. 1 hour before: last call */
+/* 3. 1 hour before: last call, only teams that still haven't handed it in */
 function sendMilestone1h() {
   return forTeams("milestone 1h", "sendMilestone1h", function (i) { return !i.milestone && !i.kept; }, function (info, m) {
-    var inner = '<h1 style="margin:0 0 6px;font-size:22px;color:#B3261E">1 hour left</h1>' +
-      "<p>Hi " + esc(first(m.name)) + ", your week 2 milestone for <b>" + esc(info.problem) + "</b> is due at <b>11:59 pm tonight</b>, and we don’t have it yet.</p>" +
-      "<p>At midnight, teams without a milestone are dropped from the project and lose access to the data. Hand in now, even if it isn’t perfect.</p>" +
+    var inner = '<h1 class="e-h" style="margin:0 0 6px;font-size:24px;color:#B3261E">1 hour left</h1>' +
+      p("Hi " + esc(first(m.name)) + ", your team’s week 2 milestone for <b>" + esc(info.problem) + "</b> is due at <b>11:59 pm tonight</b>, and we still don’t have it.") +
+      bar("Time left: about 1 hour", 0.99, "#B3261E") +
+      callout("alert", "What happens at midnight", p("Teams without a milestone are dropped from the project and lose access to the data. This happens automatically. Hand in now, even if it isn’t perfect.")) +
       button(linkOf(info), "Hand in now") + contactBlock();
     sendMail(m.email, "1 hour left: hand in your week 2 milestone (" + info.id + ")", inner, "");
   });
 }
-/* 4. 24 hours and 1 hour before the final hand-in */
+/* 4. 24 hours and 1 hour before the final hand-in: only teams still in that haven't handed in */
 function sendFinal24h() {
   return forTeams("final 24h", "sendFinal24h", function (i) { return !i.final && (i.milestone || i.kept); }, function (info, m) {
-    var inner = '<h1 style="margin:0 0 6px;font-size:22px;color:#111">24 hours left for your final hand-in</h1>' +
-      "<p>Hi " + esc(first(m.name)) + ", your final hand-in for <b>" + esc(info.problem) + "</b> is due <b>tomorrow, 24 January, at 11:59 pm IST</b>.</p>" +
+    var inner = banner(info.problem) + '<h1 class="e-h" style="margin:0 0 6px;font-size:22px;color:#111">24 hours left for your final hand-in</h1>' +
+      p("Hi " + esc(first(m.name)) + ", your final hand-in is due <b>tomorrow, 24 January, at 11:59 pm IST</b>.") + bar("Time used: 27 of 28 days", 27 / 28, "#E0A500") +
       section("What to hand in", list(["Your PDF report, 3 to 5 pages (required)", "A link to your code, kept private and shared with the mentor", esc(FINAL_EXTRA[info.problem] || "Your results"), "Optional: a short demo video"])) +
       button(linkOf(info), "Hand in on your team page") + contactBlock();
     sendMail(m.email, "24 hours left: your final hand-in (" + info.problem + ", " + info.id + ")", inner, "");
@@ -176,10 +180,20 @@ function sendFinal24h() {
 }
 function sendFinal1h() {
   return forTeams("final 1h", "sendFinal1h", function (i) { return !i.final && (i.milestone || i.kept); }, function (info, m) {
-    var inner = '<h1 style="margin:0 0 6px;font-size:22px;color:#B3261E">1 hour left</h1><p>Hi ' + esc(first(m.name)) + ", your final hand-in for <b>" + esc(info.problem) + "</b> is due at <b>11:59 pm tonight</b>. Hand in what you have: the PDF report and your code link are what matter most.</p>" +
-      button(linkOf(info), "Hand in now") + contactBlock();
+    var inner = '<h1 class="e-h" style="margin:0 0 6px;font-size:24px;color:#B3261E">1 hour left</h1>' + p("Hi " + esc(first(m.name)) + ", your final hand-in for <b>" + esc(info.problem) + "</b> is due at <b>11:59 pm tonight</b>. Hand in what you have: the PDF report and your code link matter most.") +
+      bar("Time left: about 1 hour", 0.99, "#B3261E") + button(linkOf(info), "Hand in now") + contactBlock();
     sendMail(m.email, "1 hour left: your final hand-in (" + info.id + ")", inner, "");
   });
+}
+/* the email a dropped team gets: what happened, why, what it means, and what they can do */
+function droppedEmail(m, problem, id, site) {
+  return '<h1 class="e-h" style="margin:0 0 6px;font-size:22px;color:#111">You’re no longer in the project</h1>' +
+    p("Hi " + esc(first(m.name)) + ", we’re sorry to write this. Your team (" + esc(id) + ") has been dropped from <b>" + esc(problem) + "</b>.") +
+    section("Why", p("The week 2 milestone was required to continue, and we didn’t receive one from your team by the deadline: <b>10 January, 11:59 pm IST</b>. This rule was in the “You’re in” email, on the problem page and on your team page, and you were reminded 24 hours and 1 hour before. It applies the same way to every team.")) +
+    section("What this means", list(["Your access to the data has been removed.", "Your team page no longer accepts hand-ins, including the final one.", "The confidentiality agreement still applies: please delete any copies of the data you have."])) +
+    callout("box", "Think this is a mistake?", p("If you handed in your milestone and it didn’t go through, or something serious stopped you, write to us within 48 hours with your application ID. We’ll look at it.")) +
+    section("What’s next", p('Thank you for taking part. We’ll share future projects with the community first: <a class="e-link" href="' + esc(site) + '/join/" style="color:' + GREEN + '">' + esc(String(site).replace(/^https?:\/\//, "")) + "/join</a>")) +
+    contactBlock();
 }
 
 function testEmail() {
@@ -511,24 +525,60 @@ function button(href, label) {
 }
 /* a labelled block inside an email, e.g. "Your team" or "Dates" */
 function section(title, inner) {
-  return '<div style="margin:22px 0 0"><p style="margin:0 0 8px;font-size:12px;font-weight:bold;letter-spacing:.08em;text-transform:uppercase;color:' + GREEN + '">' + esc(title) + "</p>" + inner + "</div>";
+  return '<div style="margin:22px 0 0"><p class="e-label" style="margin:0 0 8px;font-size:12px;font-weight:bold;letter-spacing:.08em;text-transform:uppercase;color:' + GREEN + '">' + esc(title) + "</p>" + inner + "</div>";
 }
 function idBox(id) {
-  return '<div style="margin:18px 0;padding:16px 18px;border:2px dashed ' + GREEN + ';border-radius:14px;background:#F2F8F4"><p style="margin:0;font-size:12px;font-weight:bold;letter-spacing:.08em;text-transform:uppercase;color:' + GREEN + '">Your application ID</p><p style="margin:6px 0 0;font-size:28px;font-weight:800;letter-spacing:.08em;color:#111">' + esc(id) + "</p></div>";
+  return '<div class="e-box" style="margin:18px 0;padding:16px 18px;border:2px dashed ' + GREEN + ';border-radius:14px;background:#F2F8F4"><p style="margin:0;font-size:12px;font-weight:bold;letter-spacing:.08em;text-transform:uppercase;color:' + GREEN + '">Your application ID</p><p class="e-h" style="margin:6px 0 0;font-size:28px;font-weight:800;letter-spacing:.08em;color:#111">' + esc(id) + "</p></div>";
 }
 /* every email: logo header, white card, footer */
+/* every email: logo header, white card, footer. Works in light and dark mode: clients that support it switch to the dark
+   colours below; others (like Gmail) adjust the light design themselves, which this layout is built to survive. */
+var DARK_CSS = ":root{color-scheme:light dark;supported-color-schemes:light dark}" +
+  "@media (prefers-color-scheme:dark){.e-bg{background:#121212!important}.e-card{background:#1E1E1E!important;color:#E8E8E8!important}" +
+  ".e-card p,.e-card li,.e-card td{color:#E8E8E8!important}.e-muted{color:#B5B5B5!important}.e-h{color:#FFFFFF!important}" +
+  ".e-box{background:#16301F!important;border-color:#3DAA6D!important}.e-warn{background:#3A2A12!important}.e-alert{background:#3A1614!important}" +
+  ".e-line td{border-color:#333!important}.e-label{color:#6FD39B!important}.e-link{color:#6FD39B!important}.e-dot{background:#2E7D4F!important;color:#FFFFFF!important}.e-dot-r{background:#B3261E!important;color:#FFFFFF!important}}";
 function wrap(inner, site) {
   site = site || "https://cleanenergyforum.in";
   var host = String(site).replace(/^https?:\/\//, "");
-  return '<div style="margin:0;padding:24px 12px;background:#F1F0EC">' +
+  return '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><style>' + DARK_CSS + "</style></head>" +
+    '<body style="margin:0;padding:0"><div class="e-bg" style="margin:0;padding:24px 12px;background:#F1F0EC">' +
     '<table role="presentation" cellpadding="0" cellspacing="0" align="center" style="width:100%;max-width:600px;margin:0 auto;border-collapse:collapse">' +
     '<tr><td style="background:' + GREEN + ';padding:20px 28px;border-radius:16px 16px 0 0">' +
     '<table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="background:#ffffff;border-radius:10px;padding:6px"><img src="' + esc(site) + '/img/clean-energy-forum-logo-512.png" width="44" height="44" alt="Clean Energy Forum" style="display:block;border:0"></td>' +
-    '<td style="padding-left:14px;font-family:Arial,Helvetica,sans-serif;color:#ffffff"><div style="font-size:17px;font-weight:bold">Clean Energy Forum</div><div style="font-size:12px;opacity:.85">Powered by Indorama Ventures Center for Clean Energy</div></td></tr></table></td></tr>' +
-    '<tr><td style="background:#ffffff;padding:28px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#222;border-radius:0 0 16px 16px">' + inner +
-    '<p style="margin:26px 0 0;color:#444">Clean Energy Forum</p></td></tr>' +
-    '<tr><td style="padding:16px 8px;text-align:center;font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#777">' +
-    '<a href="' + esc(site) + '" style="color:' + GREEN + ';text-decoration:none">' + esc(host) + "</a> &middot; Questions? Reply to this email.</td></tr></table></div>";
+    '<td style="padding-left:14px;font-family:Arial,Helvetica,sans-serif;color:#ffffff"><div style="font-size:17px;font-weight:bold;color:#ffffff">Clean Energy Forum</div><div style="font-size:12px;color:#D7EBDF">Powered by Indorama Ventures Center for Clean Energy</div></td></tr></table></td></tr>' +
+    '<tr><td class="e-card" style="background:#ffffff;padding:28px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#222;border-radius:0 0 16px 16px">' + inner +
+    '<p class="e-muted" style="margin:26px 0 0;color:#444">Clean Energy Forum</p></td></tr>' +
+    '<tr><td class="e-muted" style="padding:16px 8px;text-align:center;font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#777">' +
+    '<a class="e-link" href="' + esc(site) + '" style="color:' + GREEN + ';text-decoration:none">' + esc(host) + "</a> &middot; Questions? Reply to this email.</td></tr></table></div></body></html>";
+}
+/* a picture of the person's problem at the top of the round emails */
+function banner(problem, site) {
+  var slug = /roof/i.test(problem) ? "cool-roofs" : "clean-air";
+  site = site || "https://cleanenergyforum.in";
+  return '<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;margin:0 0 20px;border-collapse:collapse"><tr><td style="border-radius:14px;overflow:hidden;background:#1d3a2a">' +
+    '<img src="' + site + "/img/email/" + slug + '.jpg" width="544" alt="" style="display:block;width:100%;max-width:544px;height:auto;border:0;border-radius:14px 14px 0 0">' +
+    '<div style="padding:12px 16px;background:' + GREEN + ';color:#ffffff;font-family:Arial,Helvetica,sans-serif;border-radius:0 0 14px 14px"><span style="font-size:12px;font-weight:bold;letter-spacing:.08em;text-transform:uppercase;color:#D7EBDF">Problem ' + (slug === "cool-roofs" ? "01" : "02") + "</span><br><span style=\"font-size:17px;font-weight:bold;color:#ffffff\">" + esc(problem) + "</span></div></td></tr></table>";
+}
+/* the five weeks as a visual timeline; "now" highlights a step */
+function timeline(steps, now) {
+  return '<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse">' + steps.map(function (s, k) {
+    var on = k === now, last = k === steps.length - 1, colour = s[3] ? "#B3261E" : GREEN;
+    return "<tr><td style=\"width:34px;vertical-align:top;padding:0\"><div class=\"" + (s[3] ? "e-dot-r" : "e-dot") + "\" style=\"width:26px;height:26px;border-radius:50%;background:" + (on ? colour : (s[3] ? "#B3261E" : "#DDEBE2")) + ";color:" + (on || s[3] ? "#fff" : GREEN) + ";font:bold 13px/26px Arial,sans-serif;text-align:center\">" + (k + 1) + "</div>" +
+      (last ? "" : "<div style=\"width:2px;height:34px;background:#DDEBE2;margin:2px 0 2px 12px\"></div>") + "</td>" +
+      "<td style=\"vertical-align:top;padding:2px 0 12px 8px\"><div class=\"e-label\" style=\"font-size:12px;font-weight:bold;letter-spacing:.06em;text-transform:uppercase;color:" + colour + "\">" + esc(s[0]) + "</div>" +
+      "<div class=\"e-h\" style=\"font-size:15px;font-weight:bold;color:#111\">" + esc(s[1]) + "</div><div class=\"e-muted\" style=\"font-size:14px;color:#555\">" + esc(s[2]) + "</div></td></tr>";
+  }).join("") + "</table>";
+}
+/* a countdown bar for the reminders: how much of the time is used up */
+function bar(label, fraction, colour) {
+  var pct = Math.max(4, Math.min(100, Math.round(fraction * 100)));
+  return '<div style="margin:16px 0"><div class="e-muted" style="font-size:12px;font-weight:bold;letter-spacing:.06em;text-transform:uppercase;color:#555;margin-bottom:6px">' + esc(label) + "</div>" +
+    '<div style="height:12px;border-radius:999px;background:#E6E6E6"><div style="width:' + pct + "%;height:12px;border-radius:999px;background:" + colour + '"></div></div></div>';
+}
+function callout(kind, title, body) {
+  var bg = kind === "alert" ? "#FCE8E6" : kind === "warn" ? "#FFF4DE" : "#F2F8F4", br = kind === "alert" ? "#B3261E" : kind === "warn" ? "#E0A500" : GREEN;
+  return '<div class="e-' + (kind === "alert" ? "alert" : kind === "warn" ? "warn" : "box") + '" style="margin:18px 0;padding:14px 16px;border-left:4px solid ' + br + ";background:" + bg + ';border-radius:0 12px 12px 0"><p class="e-h" style="margin:0 0 6px;font-weight:bold;color:#111">' + title + "</p>" + body + "</div>";
 }
 function sendMail(to, subject, inner, site) {
   var o = { to: to, name: "Clean Energy Forum", subject: subject, htmlBody: wrap(inner, site) };
@@ -647,8 +697,7 @@ function dropMissedWeek2(e) {
       addNote(sh, i + 2, "Dropped " + stamp() + ": no week 2 milestone");
       if (a.g("Data access")) { if (!fetched) { folder = dataFolder(sh.getName()); fetched = true; } if (folder) people.forEach(function (m) { revoke(folder, m.email); }); sh.getRange(i + 2, col(have, "Data access")).setValue(""); }
       people.forEach(function (m) {
-        sendMail(m.email, "You’re no longer in " + sh.getName().replace(/ applications$/, "") + " (" + a.g("Application ID") + ")",
-          "<p>Hi " + esc(first(m.name)) + ",</p><p>Your team’s week 2 milestone wasn’t handed in by 10 January, 11:59 pm IST, so the team has been dropped from the project as the rules said, and access to the data has been removed.</p><p>Please delete any copies of the data you have. The confidentiality agreement still applies.</p><p>Thank you for taking part. We’ll share future projects with the community first: " + esc(site) + "/join/</p>", site);
+        sendMail(m.email, "You’re no longer in " + sh.getName().replace(/ applications$/, "") + " (" + a.g("Application ID") + ")", droppedEmail(m, sh.getName().replace(/ applications$/, ""), a.g("Application ID"), site), site);
       });
       logEmail(sh, i + 2, "dropped");
       dropped.push(a.g("Application ID"));
