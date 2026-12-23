@@ -64,7 +64,7 @@ How it works: visitor → form on the website → Cloudflare function (checks th
 The sheet script can send each person a short "we got it" email with next steps.
 1. Replace everything in Apps Script with the latest `apps-script/Code.gs` and click Save.
 2. Choose **Deploy > Manage deployments**, click the **pencil** icon, set Version to **New version**, then Deploy. This keeps the same address, so Cloudflare needs no change.
-3. In Project Settings > Script properties, add `AUTO_REPLY` = `on` and `REPLY_TO` = `admin@cleanenergyforum.in`.
+3. In Project Settings > Script properties, add `AUTO_REPLY` = `on` and `REPLY_TO` = `plakshacef@gmail.com`.
 The email is sent from the Google account that owns the sheet. Replies go to REPLY_TO.
 
 ## Invite links, short links and QR codes

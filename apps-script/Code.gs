@@ -20,7 +20,7 @@
      NOTIFY_EMAIL  where alerts go; several: separate with commas        (optional)
      NOTIFY_SKIP   tabs that should not send alerts, e.g. "Members"      (optional)
      AUTO_REPLY    "on" sends Join-page sign-ups a confirmation email    (optional; research welcome emails always go)
-     REPLY_TO      where people's replies go, e.g. admin@cleanenergyforum.in
+     REPLY_TO      where people's replies go, e.g. plakshacef@gmail.com
 
    After pasting a new version: Deploy > Manage deployments > pencil > Version: New version > Deploy.
    That keeps the same web-app address, so Cloudflare needs no change. */

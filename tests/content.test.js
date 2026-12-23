@@ -1,6 +1,6 @@
 /* ═════════ CONFIG · the only values you need to touch to go live ═════════ */
 const CONFIG={
-  contactEmail:"admin@cleanenergyforum.in",
+  contactEmail:"plakshacef@gmail.com",
   siteUrl:"https://cleanenergyforum.in",          /* the live address, used in search-engine tags and the sitemap */
   joinUrl:"/join/",          /* the sign-up page on this site. Every Join button opens it. */
   joinApi:"/api/join",       /* where the form sends answers (functions/api/join.js on Cloudflare) */
@@ -241,5 +241,5 @@ const FAQ=[
   ["How can I get involved?","You can attend workshops and events, join a project, mentor and guide teams, bring a research problem, pitch an idea for us to help incubate, introduce us to people and organisations in energy, or back the work. Tell us which on the Join page."],
   ["What is IVCCE?","IVCCE is the Indorama Ventures Center for Clean Energy. It powers Clean Energy Forum."],
   ["Where can I find research problems to work on?","Problem statements are listed on the Research page, each with its own page that explains the problem, the objective and how to apply."],
-  ["How do I contact Clean Energy Forum?","Write to admin@cleanenergyforum.in, or use the Join page and tell us what you have in mind."]
+  ["How do I contact Clean Energy Forum?","Write to plakshacef@gmail.com, or use the Join page and tell us what you have in mind."]
 ];
