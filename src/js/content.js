@@ -21,15 +21,15 @@ const COPY={
   name:"Clean Energy Forum",
   fullName:"Clean Energy Forum",
   motto:"Real problems. Real research. Cleaner energy.",
-  intro:"Clean Energy Forum is a global community building a clean energy future. Students, academics and practitioners from every corner of the world come together here to research, build and grow. Powered by IVCCE. Everyone is welcome.",
+  intro:"Clean Energy Forum is a global community building a clean energy future. Students, academics and practitioners from every corner of the world come together here to research, build and grow. Powered by Indorama Ventures Center for Clean Energy. Everyone is welcome.",
   whyTitle:"Why it matters",
   why:"Energy shapes how we live, work, move and grow. The shift to clean energy is the defining opportunity of our time, and it will be won by people working together across disciplines, industries and borders. That is what we are here to make happen.",
   visionLabel:"Our vision",
   vision:"To be a leading global community that enables a clean, equitable, and resilient energy future.",
   missionLabel:"Our mission",
   mission:"To bring together students, academics, and practitioners to exchange ideas, advance research, and build solutions to the energy challenges of today and tomorrow.",
-  about:"Clean Energy Forum is a global community with a simple ambition: to make clean energy a culture, everywhere. Powered by IVCCE, we bring students, academics and practitioners together to exchange ideas, advance research and build solutions that matter. Every kind of contribution is welcome, whether it is funding, a project, mentorship, a research problem or a bold idea we can help incubate and connect to stronger networks in the energy space.",
-  footer:"Powered by IVCCE."
+  about:"Clean Energy Forum is a global community with a simple ambition: to make clean energy a culture, everywhere. Powered by the Indorama Ventures Center for Clean Energy, we bring students, academics and practitioners together to exchange ideas, advance research and build solutions that matter. Every kind of contribution is welcome, whether it is funding, a project, mentorship, a research problem or a bold idea we can help incubate and connect to stronger networks in the energy space.",
+  footer:"Powered by Indorama Ventures Center for Clean Energy."
 };
 
 /* PROBLEMS: copy the template, edit it, and the problem appears on Research with its own page and an Apply button.
@@ -358,7 +358,7 @@ const MORE=[["/leadership/","Leadership","The team that runs the forum day to da
 /* ═════════ SEARCH ENGINE TEXT · the title and description Google shows for each page ═════════
    Titles: aim for 60 characters or fewer. Descriptions: aim for 155 or fewer. Project pages use the project title and desc. */
 const SEO={
-  home:{title:"Clean Energy Forum | Clean Energy Research Open to Everyone",desc:"A global community of students, academics and practitioners advancing clean energy research. Powered by IVCCE. Join a project, mentor or pitch an idea."},
+  home:{title:"Clean Energy Forum | Clean Energy Research Open to Everyone",desc:"A global community of students, academics and practitioners advancing clean energy research. Powered by Indorama Ventures Center for Clean Energy. Join a project, mentor or pitch an idea."},
   team:{title:"Your team page | Clean Energy Forum",desc:"The private page for teams on the Winter Research Problems: your team, the week 2 check-in and the final submission."},
   research:{title:"Clean Energy Research Projects | Clean Energy Forum",desc:"Real clean energy problem statements open to students, faculty, mentors and partners worldwide. See how to join a project or bring a problem of your own."},
   events:{title:"Clean Energy Events and Workshops | Clean Energy Forum",desc:"Workshops, talks, conferences, Build Nights, hackathons and research sprints from Clean Energy Forum. Dates are announced here first."},
@@ -374,7 +374,7 @@ const SEO={
 /* ═════════ QUESTIONS PEOPLE ASK · shown on the About page and read by search and answer engines ═════════
    Keep each answer a plain, true sentence or two. Add a question by copying a line. */
 const FAQ=[
-  ["What is Clean Energy Forum?","Clean Energy Forum is a global community of students, academics and practitioners working on clean energy problems. It is powered by IVCCE, the Indorama Ventures Center for Clean Energy."],
+  ["What is Clean Energy Forum?","Clean Energy Forum is a global community of students, academics and practitioners working on clean energy problems. It is powered by the Indorama Ventures Center for Clean Energy (IVCCE)."],
   ["What is the vision of Clean Energy Forum?","To be a leading global community that enables a clean, equitable, and resilient energy future."],
   ["What is the mission of Clean Energy Forum?","To bring together students, academics, and practitioners to exchange ideas, advance research, and build solutions to the energy challenges of today and tomorrow."],
   ["How do I join Clean Energy Forum?","Fill in the one-minute form on the Join page of this website. It is free, needs no account, and is open to anyone, anywhere."],

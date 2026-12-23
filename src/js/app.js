@@ -4,7 +4,7 @@ const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
 const fine=matchMedia("(hover:hover) and (pointer:fine)").matches;
 const EASE="cubic-bezier(.2,.7,.2,1)";
 /* every written "IVCCE" becomes a link to the IVCCE site, opening in a new tab */
-const rich=s=>s.replace(/IVCCE/g,`<a class="ilink" href="${CONFIG.ivcceUrl}" target="_blank" rel="noopener">IVCCE</a>`);
+const rich=s=>s.replace(/Indorama Ventures Center for Clean Energy|IVCCE/g,m=>`<a class="ilink" href="${CONFIG.ivcceUrl}" target="_blank" rel="noopener">${m}</a>`);
 const ARR=`<svg class="arr" viewBox="0 0 16 16" aria-hidden="true"><path class="ln" d="M2.5 8h10"/><path d="M8.5 3.5 13 8l-4.5 4.5"/></svg>`;
 
 $$("[data-copy]").forEach(e=>{e.textContent=COPY[e.dataset.copy]});
@@ -652,7 +652,7 @@ const SITE=CONFIG.siteUrl.replace(/\/$/,"");
 const abs=p=>/^https?:/.test(p)?p:SITE+p;
 const ORG_ID=SITE+"/#org",SITE_ID=SITE+"/#site";
 const org={"@type":"Organization","@id":ORG_ID,name:COPY.fullName,alternateName:["CEF"],url:SITE+"/",email:CONFIG.contactEmail,logo:{"@type":"ImageObject",url:SITE+"/img/clean-energy-forum-logo-512.png",width:512,height:512,caption:"Clean Energy Forum logo"},image:SITE+"/img/og-image.png",description:SEO.home.desc,slogan:COPY.motto,contactPoint:{"@type":"ContactPoint",contactType:"general enquiries",email:CONFIG.contactEmail},knowsAbout:["Clean energy","Clean energy research","Renewable energy","Energy transition","Sustainable energy entrepreneurship"],isAccessibleForFree:true,...(CONFIG.social.length?{sameAs:CONFIG.social}:{}),
-  memberOf:{"@type":"Organization",name:"IVCCE",url:CONFIG.ivcceUrl}};
+  memberOf:{"@type":"Organization",name:"Indorama Ventures Center for Clean Energy",alternateName:"IVCCE",url:CONFIG.ivcceUrl}};
 const website={"@type":"WebSite","@id":SITE_ID,name:COPY.fullName,url:SITE+"/",publisher:{"@id":ORG_ID},inLanguage:"en-IN"};
 const problemData=p=>({slug:p.slug,title:p.title,summary:p.desc,type:p.cat,status:p.state,closes:p.closes||null,spots:p.spots??null,commitment:p.commit||null,skills:p.skills||[],url:SITE+urlOf("p-"+p.slug)});
 function ldFor(tok,m){
