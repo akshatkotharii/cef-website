@@ -735,7 +735,9 @@ async function navigate(tok,{push=true}={}){
     if(my!==seq)return;
   }
   curTok=tok;
-  if(!(first&&app.dataset.pre===tok))app.innerHTML=html;   /* first load: the page is already in the HTML, so only attach behaviour */
+  /* a page built while applications were open is redrawn if the deadline has passed since, so it closes on time */
+  const stale=first&&PROBLEMS.some(p=>WIN(p)&&!isOpen(p))&&app.querySelector("[data-countdown],form[data-form=apply]");
+  if(!(first&&app.dataset.pre===tok)||stale)app.innerHTML=html;   /* first load: the page is already in the HTML, so only attach behaviour */
   app.getAnimations().forEach(a=>a.cancel());
   chrome(tok);publishData(tok);enhance(app);closeMenu();
   scrollTo({top:0,behavior:"instant"});
