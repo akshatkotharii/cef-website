@@ -123,7 +123,21 @@ const openHtml=()=>`<section class="section open" id="s-open"><div class="wrap">
 <div class="open-foot"><span class="open-soon"><i class="st open"></i>${OPEN.soon}</span><a class="btn btn-primary" href="/join/?wants=projects">Join for projects${ARR}</a><a class="btn btn-ghost" href="/join/?path=partner">Collaborate with us</a></div>
 </div></section>`;
 const stepsHtml=()=>`<ol class="steps"><li><span>1</span>Pick a problem</li><li><span>2</span>Apply</li><li><span>3</span>Get confirmed</li></ol>`;
-const eventTile=(e,i,lvl)=>tile({lvl,href:"/community/",art:e.art,seed:i+4,when:e.past?"past":"up",label:"Register",kick:e.date,title:e.title,desc:`${e.desc} ${e.loc}.`});
+const pic=(ph,sizes,lazy)=>`<img src="${ph.src}-1600.webp" srcset="${ph.src}-800.webp 800w, ${ph.src}-1600.webp ${ph.w}w" sizes="${sizes}" width="${ph.w}" height="${ph.h}" alt="${esc(ph.alt)}"${lazy?' loading="lazy"':""} decoding="async">`;
+/* one past event, told as a short story: photos, the question, who, what was on the table, what came out of it */
+const eventStory=(e,k)=>{const d=new Date(e.iso+"T12:00:00");return `<article class="evs${k%2?" flip":""}" id="${e.slug}">
+<div class="evs-pics${e.photos[1]&&e.photos[1].h>e.photos[1].w?" tall":""}">${e.photos[0]?`<figure class="evp evmain">${pic(e.photos[0],"(max-width:860px) 100vw, 55vw",k>0)}</figure>`:""}${e.photos[1]?`<figure class="evp evside">${pic(e.photos[1],"(max-width:860px) 50vw, 25vw",true)}</figure>`:""}
+<span class="evs-date" aria-hidden="true"><b>${d.getDate()}</b>${d.toLocaleDateString("en-GB",{month:"short"})}<i>${d.getFullYear()}</i></span></div>
+<div class="evs-copy"><p class="eyebrow">${e.kind} · ${e.past?"Past event":"Upcoming"}</p><h2>${e.title}</h2>
+<p class="evs-hook">${e.hook}</p>
+<dl class="evs-meta"><div><dt>When</dt><dd>${e.date}</dd></div><div><dt>Where</dt><dd>${e.loc}</dd></div><div class="w"><dt>Organised by</dt><dd>${e.organisers}</dd></div><div class="w"><dt>Clean Energy Forum’s role</dt><dd>${rich(e.role)}</dd></div></dl>
+<p>${e.body}</p>
+<h3 class="evs-h">On the table</h3><span class="evs-topics">${e.topics.map(t=>`<em>${t}</em>`).join("")}</span>
+<h3 class="evs-h">In the room</h3><p class="evs-room">${e.room.join(" · ")}</p>
+<div class="evs-out"><b>What came out of it</b><p>${e.outcome}</p></div>
+${e.link?`<a class="textlink" href="${e.link[1]}" target="_blank" rel="noopener">${e.link[0]}${ARR}</a>`:""}
+</div></article>`};
+const eventTile=(e,i,lvl)=>e.photos&&e.photos[0]?`<a class="tile evtile" href="/events/#${e.slug}"><span class="media">${pic(e.photos[0],"(max-width:860px) 100vw, 45vw",true)}<span class="view">${e.past?"See what happened":"Details"}${ARR}</span></span><span class="body"><span class="kick">${e.kind} · ${e.date}</span><h${lvl||3}>${e.title}</h${lvl||3}><p>${e.desc}</p></span></a>`:tile({lvl,href:"/community/",art:e.art,seed:i+4,when:e.past?"past":"up",label:"Register",kick:e.date,title:e.title,desc:`${e.desc} ${e.loc}.`});
 const insightTile=(i,k,cls,lvl)=>tile({lvl,href:i.href,cls:cls===undefined?["t-a","t-b","t-c"][k%3]:cls,art:i.art,seed:k+2,cat:i.cat,label:"Read",kick:i.cat,title:i.title,desc:i.desc});
 
 /* Empty states: what each page says until it has real content */
@@ -143,7 +157,7 @@ const vmHtml=()=>`<div class="wrap"><div class="vm"><div><h2 class="vh">${COPY.v
 const P={
 home:()=>{
   const open=PROBLEMS.filter(isOpen),list=(open.length?open:PROBLEMS).slice(0,3);
-  const ev=EVENTS.find(e=>!e.past)||EVENTS[0],ins=INSIGHTS[0];
+  const ev=EVENTS.find(e=>!e.past)||[...EVENTS].sort((x,y)=>y.iso.localeCompare(x.iso))[0],ins=INSIGHTS[0];
   return `
 <section class="hero cells"><div class="wrap">
 <h1 data-split>${COPY.motto.split(/(?<=\.)\s+/).map(s=>`<span class="l">${s}</span>`).join(" ")}</h1>
@@ -182,11 +196,10 @@ ${stepsHtml()}
 <p class="empty" data-empty hidden>Nothing here yet.</p>
 </div></section>`},
 
-events:()=>!EVENTS.length?soonPage("Events","events",`<a class="btn btn-primary" href="/join/?wants=events">Get notified</a>`):`${pageHero("Events")}
-<section class="section"><div class="wrap" data-gallery>
-<div class="facets"><div class="chipset pills" data-facet="when" data-sel="button" data-hover="0" role="group" aria-label="Filter events"><span class="pill"></span><button type="button" data-v="up" aria-pressed="true">Upcoming</button><button type="button" data-v="past" aria-pressed="false">Past</button></div>${countEl("events shown")}</div>
-<div class="grid even" data-grid>${EVENTS.map((e,i)=>eventTile(e,i,2)).join("")}</div>
-<p class="empty" data-empty hidden>Nothing here yet.</p>
+events:()=>!EVENTS.length?soonPage("Events","events",`<a class="btn btn-primary" href="/join/?wants=events">Get notified</a>`):`<section class="phero cells"><div class="wrap"><h1 data-split>Events</h1><p class="phero-sub">${EVENTSPAGE.lead}</p></div></section>
+<section class="section evlist"><div class="wrap">
+${EVENTS.filter(e=>!e.past).length?"":`<div class="evnext"><b>Next events</b><span>New workshops, talks and Build Nights will be announced here.</span><a class="btn btn-ghost" href="/join/?wants=events">Get notified</a></div>`}
+${[...EVENTS].sort((x,y)=>(x.past-y.past)||y.iso.localeCompare(x.iso)).map((e,k)=>eventStory(e,k)).join("")}
 </div></section>`,
 
 insights:()=>!INSIGHTS.length?soonPage(NAMES.insights,"insights",`<a class="btn btn-primary" href="/join/?wants=updates">Get notified</a>`):`${pageHero(NAMES.insights)}
@@ -738,7 +751,8 @@ async function navigate(tok,{push=true}={}){
   }
   curTok=tok;
   /* a page built while applications were open is redrawn if the deadline has passed since, so it closes on time */
-  const stale=first&&PROBLEMS.some(p=>WIN(p)&&!isOpen(p))&&app.querySelector("[data-countdown],form[data-form=apply]");
+  const winPage=tok==="home"||tok==="research"||(D_proj(tok)&&WIN(D_proj(tok)));
+  const stale=first&&winPage&&PROBLEMS.some(p=>WIN(p)&&isOpen(p))!==!!app.querySelector("[data-countdown],form[data-form=apply]");
   if(!(first&&app.dataset.pre===tok)||stale)app.innerHTML=html;   /* first load: the page is already in the HTML, so only attach behaviour */
   app.getAnimations().forEach(a=>a.cancel());
   chrome(tok);publishData(tok);enhance(app);closeMenu();

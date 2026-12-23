@@ -167,7 +167,33 @@ const PROBLEMS=[
    MENTORS:   {name:"…",role:"Mentor",photo:"image URL or data URI",link:"https://…"}
    LEADERS:   {name:"…",role:"…",group:"Chair" | "Research" | …,photo:"…",link:"https://…"}
    While a list is empty, its page shows "Coming soon". Add the first item and everything switches on by itself. */
-const EVENTS=[];
+const EVENTSPAGE={
+  lead:"Through institutional partnerships, Clean Energy Forum works with policymakers, industry, researchers and practitioners on a cleaner energy future. These are the conversations we’ve been part of."};
+const EVENTS=[
+ {slug:"punjab-clean-air",title:"Punjab Clean Air: Unequally Shared",kind:"Policy roundtable",date:"19 November 2026",iso:"2026-11-19",loc:"Plaksha University, Mohali",past:true,art:"nodes",
+  hook:"Punjab’s air pollution has no single source and no single fix. Who breathes the worst of it, and what would actually help?",
+  desc:"A policy roundtable on how air pollution affects different regions and communities across Punjab.",
+  body:"Policymakers, industry representatives, researchers and practitioners sat at one table to look at how air pollution lands differently across Punjab’s regions and communities, and what it would take to change that.",
+  organisers:"Global Shapers Chandigarh Hub, under the World Economic Forum’s Equal Air Collaborative, in partnership with Plaksha University",
+  role:"Institutional partner",
+  topics:["Industrial emissions","Agricultural practices","Transport","Urban development","Scaling cleaner technology","Working across institutions"],
+  room:["Policymakers","Industry","Researchers","Practitioners"],
+  outcome:"The discussion focused on evidence-based approaches to clean air and on collaboration across sectors, which is where Clean Energy Forum’s support went.",
+  photos:[{src:"/img/events/clean-air-roundtable-1",w:1600,h:1200,alt:"Participants around the table at the Punjab Clean Air roundtable, with the event slide on screen"},
+          {src:"/img/events/clean-air-roundtable-2",w:1100,h:1467,alt:"The roundtable in session at Plaksha University"}]},
+ {slug:"punjab-steel",title:"Punjab Steel Industry: Pathways to Sustainable Growth",kind:"Stakeholder workshop",date:"15 December 2026",iso:"2026-12-15",loc:"Plaksha University, Mohali",past:true,art:"grid",
+  hook:"Can Punjab’s steel industry use less energy and pollute less while it keeps growing?",
+  desc:"A stakeholder workshop on practical pathways to decarbonise Punjab’s steel industry.",
+  body:"Steel manufacturers, government departments, technical experts and financial institutions worked through practical ways to make the sector cleaner and more energy-efficient without slowing its growth, with a focus on support for smaller units so that cleaner practices don’t become an unfair burden.",
+  organisers:"Punjab Pollution Control Board, with Artha Global and the Climate and Sustainability Initiative",
+  role:"Institutional partner. Venue partner: Indorama Ventures Center for Clean Energy",
+  topics:["Energy-efficient induction furnaces","Cleaner fuels","Capturing smoke and dust","Renewable energy","Climate finance","Help for smaller units"],
+  room:["Punjab Pollution Control Board","Bureau of Energy Efficiency","World Resources Institute","Clean Air Fund","Tata Steel","Steel manufacturers and associations","Financial institutions"],
+  outcome:"The workshop set out to find affordable solutions and shape a practical roadmap for the sector, with technical guidance, expert help and accessible finance for smaller units.",
+  link:["Read the coverage","https://jagratilahar.com/english/environment-/141828/Punjab-Pushes-For-A-Cleaner-Greener-And-Modern-Steel-Industry"],
+  photos:[{src:"/img/events/steel-workshop-1",w:1600,h:1067,alt:"Participants of the Punjab steel industry workshop on stage at Plaksha University"},
+          {src:"/img/events/steel-workshop-2",w:1600,h:1067,alt:"Speakers and organisers of the steel workshop at Plaksha University"}]}
+];
 const INSIGHTS=[];
 const MENTORS=[
   {name:"Akhil Goyal",role:"Program Manager",tag:"Mentor",photo:"/img/people/akhil-goyal.webp",link:"https://www.linkedin.com/in/akhilofficial19",more:"LinkedIn",org:"Indorama Ventures Center for Clean Energy",edu:"MBA, International Business",focus:"Entrepreneurship &amp; Sustainable Capitalism"},
