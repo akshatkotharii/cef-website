@@ -1,6 +1,6 @@
 /* ═════════ CONFIG · the only values you need to touch to go live ═════════ */
 const CONFIG={
-  contactEmail:"admin@cleanenergyforum.in",
+  contactEmail:"plakshacef@gmail.com",
   siteUrl:"https://cleanenergyforum.in",          /* the live address, used in search-engine tags and the sitemap */
   joinUrl:"/join/",          /* the sign-up page on this site. Every Join button opens it. */
   joinApi:"/api/join",       /* where the form sends answers (functions/api/join.js on Cloudflare) */
@@ -71,7 +71,7 @@ const ROUND={
    ["Do I need to be from Plaksha?","No. It’s online, and anyone anywhere can apply."],
    ["Is it paid? Will I get a paper or a certificate?","No. You get real work, real data and mentor feedback. If your work stands out, the lab may invite you to keep working with them."],
    ["Can I apply for both problems?","Pick one. If you really want both, say so in “Why this problem?”."],
-   ["Who do I contact?","admin@cleanenergyforum.in"]]
+   ["Who do I contact?","plakshacef@gmail.com"]]
 };
 const PROBLEMS=[
 {slug:"cool-roofs",code:"CR",no:"01",short:"Cool roofs",title:"6,000 cool roofs. Are they really there?",cat:"Research",status:"Open",
@@ -383,5 +383,5 @@ const FAQ=[
   ["How can I get involved?","You can attend workshops and events, join a project, mentor and guide teams, bring a research problem, pitch an idea for us to help incubate, introduce us to people and organisations in energy, or back the work. Tell us which on the Join page."],
   ["What is IVCCE?","IVCCE is the Indorama Ventures Center for Clean Energy. It powers Clean Energy Forum."],
   ["Where can I find research problems to work on?","Problem statements are listed on the Research page, each with its own page that explains the problem, the objective and how to apply."],
-  ["How do I contact Clean Energy Forum?","Write to admin@cleanenergyforum.in, or use the Join page and tell us what you have in mind."]
+  ["How do I contact Clean Energy Forum?","Write to plakshacef@gmail.com, or use the Join page and tell us what you have in mind."]
 ];
