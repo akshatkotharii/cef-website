@@ -128,6 +128,8 @@ const MESSAGES = {
   withdrawn: "This application has been withdrawn. If that looks wrong, write to " + SITE.email + ".",
   taken: "One of those emails is already on another team. Each person can be on one team only.",
   too_many: "We just sent a link. Please check your inbox and spam folder, or try again in 10 minutes.",
+  dropped: "Your team was dropped because the week 2 milestone wasn’t handed in on time.",
+  no_checkin: "Hand in your week 2 milestone first. The final submission opens after it.",
   closed: "This can’t be changed any more: the final deadline has passed. Write to " + SITE.email + " if you need help.",
 };
 
@@ -176,7 +178,7 @@ async function handlePost({ request, env, waitUntil }) {
   if (kind === "team") {
     const [err, j] = await send({ action: "team_load", id, key, login: d.__login, sheet: appSheet });
     if (err) return err;
-    return json({ ok: true, team: { ...j.team, slug: proj.slug, short: proj.short, title: proj.title, privateRepo: !!proj.privateRepo, needsResults: !!proj.needsResults, needsBot: !!proj.needsBot } });
+    return json({ ok: true, team: { ...j.team, slug: proj.slug, short: proj.short, title: proj.title, privateRepo: !!proj.privateRepo, needsMilestone: true, needsResults: !!proj.needsResults, needsBot: !!proj.needsBot } });
   }
 
   /* The hidden field and a very fast send only mark the entry, never drop it: browser autofill can fill the hidden
@@ -208,6 +210,7 @@ async function handlePost({ request, env, waitUntil }) {
       otherSheets: Object.values(PROJECTS).map(p => `${p.short} applications`), info: welcomeInfo(proj, id, key, teamUrl) });
     return err || json({ ok: true });
   }
+  if (kind === "checkin" && Date.now() > Date.parse(ROUND.checkinDue)) return json({ ok: false, error: "The week 2 milestone deadline has passed. Late milestones can’t be accepted." }, 400);
   if (kind === "checkin" || kind === "submit") {
     const due = kind === "checkin" ? ROUND.checkinDue : ROUND.finalDue;
     const late = Date.now() > Date.parse(due) ? "Late" : "On time";

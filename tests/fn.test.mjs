@@ -70,9 +70,13 @@ sheetReply = { ok: false, code: "no_match" }; const nm = await run("team: wrong 
 sheetReply = { ok: false, code: "locked" }; const lk = await run("team: locked after many tries", req({ kind: "team", id: "CR-AB2C", login: "z@x.in" }), 400); ok(/Too many tries/.test(lk.error), "locked message");
 sheetReply = { ok: false, code: "withdrawn" }; await run("team: withdrawn", req({ kind: "team", id: "CR-AB2C", key: KEY }), 400);
 sheetReply = { ok: true };
-const ci = { kind: "checkin", id: "CR-AB2C", key: KEY, done: "Found roofs", next: "Reflectivity", stuck: "", link: "", t: T };
-await run("check-in", req(ci), 200, () => { const b = sent(); ok(b.action === "checkin" && b.sheet === "Check-ins" && col(b, "What have you done so far?") === "Found roofs" && col(b, "Application ID") === "CR-AB2C" && ["On time", "Late"].includes(col(b, "Timing")), "check-in row"); ok(b.link.endsWith("/team/#CR-AB2C." + KEY), "link for receipt"); });
-await run("check-in: missing answer", req({ ...ci, next: "" }), 400);
+const ci = { kind: "checkin", id: "CR-AB2C", key: KEY, did: "Found roofs", proof: "https://drive.example/p.pdf", table: "https://sheets.example/t", code: "https://github.com/x/y", stuck: "", t: T };
+await run("check-in", req(ci), 200, () => { const b = sent(); ok(b.action === "checkin" && b.sheet === "Check-ins" && col(b, "What did your team do in the first two weeks?") === "Found roofs" && col(b, "Link to your progress PDF") === "https://drive.example/p.pdf" && col(b, "Application ID") === "CR-AB2C" && ["On time", "Late"].includes(col(b, "Timing")), "check-in row"); ok(b.link.endsWith("/team/#CR-AB2C." + KEY), "link for receipt"); });
+await run("milestone: progress PDF required", req({ ...ci, proof: "" }), 400);
+await run("milestone: cool roofs needs the 5-site table", req({ ...ci, table: "" }), 400);
+await run("milestone: clean air needs the bot", req({ ...ci, id: "CA-AB2C", table: undefined }), 400);
+await run("milestone: clean air ok", req({ ...ci, id: "CA-AB2C", table: undefined, bot: "t.me/x" }), 200);
+{ const real = Date.now; Date.now = () => Date.parse("2027-01-11T00:00:00+05:30"); const lj = await run("milestone after the deadline refused", req(ci), 400); ok(/deadline has passed/.test(lj.error), "late milestone message"); Date.now = real; }
 await run("check-in: wrong key never reaches a form", req({ ...ci, key: "x" }), 400);
 const sub = { kind: "submit", id: "CR-AB2C", key: KEY, repo: "https://github.com/x/y", private: true, report: "https://drive.example/r.pdf", results: "https://sheets.example/r", video: "https://youtu.be/z", t: T };
 await run("final submission", req(sub), 200, () => { const b = sent(); ok(b.action === "submit" && b.sheet === "Submissions" && b.appSheet === "Cool roofs applications" && col(b, "Problem") === "Cool roofs", "submit payload"); });
