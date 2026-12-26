@@ -226,20 +226,20 @@ function memberWelcome(d) {
     return '<td style="text-align:center;vertical-align:top;padding:6px;width:33%"><img src="' + img + file + '.jpg" width="72" height="72" alt="" style="display:block;margin:0 auto 8px;width:72px;height:72px;border-radius:50%;border:0">' +
       '<div class="e-h" style="font-size:14px;font-weight:bold;color:#111">' + nm + '</div><div class="e-muted" style="font-size:12px;color:#555;line-height:1.4">' + role + "</div></td>";
   };
-  var inner = '<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;margin:0 0 20px;border-collapse:collapse"><tr><td style="border-radius:14px;overflow:hidden">' +
-      '<img src="' + img + 'community.jpg" width="544" alt="Clean Energy Forum community at an event at Plaksha University" style="display:block;width:100%;max-width:544px;height:auto;border:0;border-radius:14px 14px 0 0">' +
-      '<div style="padding:12px 16px;background:' + GREEN + ';border-radius:0 0 14px 14px;font-family:Arial,sans-serif"><span style="font-size:12px;font-weight:bold;letter-spacing:.08em;text-transform:uppercase;color:#D7EBDF">Member since ' + esc(since) + '</span></div></td></tr></table>' +
+  /* a simple branded cover: no photos */
+  var inner = '<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;margin:0 0 22px;border-collapse:collapse"><tr><td style="padding:26px 22px;border-radius:14px;background:#F2F8F4;border:1px solid #D5E7DC;text-align:center;font-family:Arial,sans-serif" class="e-box">' +
+      '<div class="e-label" style="font-size:12px;font-weight:bold;letter-spacing:.1em;text-transform:uppercase;color:' + GREEN + '">Welcome to the community</div>' +
+      '<div class="e-h" style="font-size:30px;font-weight:800;line-height:1.15;color:#111;margin:8px 0 6px">Clean energy,<br>built together.</div>' +
+      '<div style="display:inline-block;margin-top:8px;padding:6px 14px;border-radius:999px;background:' + GREEN + ';color:#fff;font-size:12px;font-weight:bold;letter-spacing:.06em;text-transform:uppercase">Member since ' + esc(since) + "</div></td></tr></table>" +
     '<h1 class="e-h" style="margin:0 0 8px;font-size:25px;line-height:1.25;color:#111">Welcome to Clean Energy Forum, ' + esc(first(name)) + ".</h1>" +
     p('<b>You’re now part of a community of students, researchers, professionals and founders working on clean energy, powered by the Indorama Ventures Center for Clean Energy.</b> Here’s what that means for you.') +
     (roles || wants ? '<div class="e-box" style="margin:14px 0 4px;padding:12px 16px;border-radius:12px;background:#F7F6F2;font-size:14px">' + (roles ? '<b>You told us:</b> ' + esc(roles) : "") + (roles && wants ? "<br>" : "") + (wants ? "<b>Interested in:</b> " + esc(wants) : "") + "<br><span class=\"e-muted\" style=\"color:#666\">We’ll use this to send you what’s relevant, and nothing else.</span></div>" : "") +
     section("What you can expect", grid) +
-    section("Recently at Clean Energy Forum", '<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:separate;margin:0 -6px"><tr>' +
-      ev("punjab-steel", "Punjab Steel Industry: Pathways to Sustainable Growth", "Workshop · Dec 2026") + ev("punjab-clean-air", "Punjab Clean Air: Unequally Shared", "Roundtable · Nov 2026") + "</tr></table>") +
     section("How you’ll hear from us", list(["<b>Email</b>, to this address, only when there’s something worth your time: an event invite, a new project or an opportunity that fits you.",
       wa ? '<b>WhatsApp:</b> <a class="e-link" href="' + esc(wa) + '" style="color:' + GREEN + '">join the community group</a> for quick updates.' : "<b>WhatsApp:</b> a community group is coming; we’ll send you the link.",
       '<b>Online:</b> everything is on <a class="e-link" href="' + site + '" style="color:' + GREEN + '">cleanenergyforum.in</a>.'])) +
     section("Who’s behind it", '<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%"><tr>' +
-      person("akanksha-parija", "Akanksha Parija", "Chair") + person("akshat-kothari", "Akshat Kothari", "Lead, Research &amp; Entrepreneurship") + person("akhil-goyal", "Akhil Goyal", "Program Manager, Indorama Ventures Center for Clean Energy") +
+      person("akanksha-parija", "Akanksha Parija", "Chair") + person("akshat-kothari", "Akshat Kothari", "Lead, Research &amp; Entrepreneurship") + person("sahana-naik", "Sahana Naik", "Lead, Events") +
       '</tr></table><p style="margin:8px 0 0;text-align:center;font-size:14px"><a class="e-link" href="' + site + '/leadership/" style="color:' + GREEN + '">Meet the whole team</a></p>') +
     callout("box", "Talk to us anytime", p("Have a startup idea, a competition, a clean energy problem you want to work on, or just a question? We’d love to hear from you.") +
       p('Email <a class="e-link" href="mailto:' + CONTACT + '" style="color:' + GREEN + '">' + CONTACT + '</a> or call or WhatsApp <a class="e-link" href="tel:' + PHONE.replace(/\s/g, "") + '" style="color:' + GREEN + '">' + PHONE + "</a>.")) +
