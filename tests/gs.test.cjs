@@ -218,7 +218,7 @@ post(appRow("CR-ZZZZ", "Zed", "zed@x.in", [], "zzzzzzzzzzzzzzzzzzzz")); { mails 
 // 7. other forms still work (community tab, alert skipped by NOTIFY_SKIP)
 mails = [];
 post({ secret: "s3cret", sheet: "Members", title: "Join", name: "Asha", email: "asha@x.in", headers: ["Full name"], values: ["Asha"], pairs: [], ack: { subject: "Welcome", first: "Asha", text: "Hi", site: "s" } });
-ok(tabs.Members.g[0].slice(0, 3).join() === "Submitted,Status,Notes" && mails.length === 1 && mails[0].to === "asha@x.in", "members tab, no alert, welcome email");
+ok(tabs.Members.g[0].slice(0, 3).join() === "Submitted,Status,Notes" && mails.length === 1 && mails[0].to === "asha@x.in" && mails[0].subject.startsWith("Welcome to Clean Energy Forum") && mails[0].htmlBody.includes("What you can expect") && mails[0].htmlBody.includes("+91 98676 57607"), "members tab, no alert, designed welcome email");
 // 8. a failing email is written down, not lost
 ctx.MailApp.sendEmail = () => { throw new Error("Service invoked too many times for one day: email."); };
 post(appRow("CR-EEEE", "Zed", "zed@x.in", [], "zedzedzedzedzedzedze"));
