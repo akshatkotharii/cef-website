@@ -196,6 +196,60 @@ function droppedEmail(m, problem, id, site) {
     contactBlock();
 }
 
+/* ───────────── the community welcome email ───────────── */
+function memberWelcome(d) {
+  var site = (d.ack && d.ack.site) || "https://cleanenergyforum.in", img = site + "/img/email/", set = {};
+  try { set = settings(); } catch (e) { }
+  var val = function (h) { var i = (d.headers || []).indexOf(h); return i < 0 ? "" : String(d.values[i] || ""); };
+  var roles = val("I am"), wants = val("What are you interested in?"), name = d.name || "", wa = set["Community WhatsApp link"] || (d.ack && d.ack.whatsapp) || "";
+  var since = Utilities.formatDate(new Date(), "Asia/Kolkata", "d MMMM yyyy");
+  var tile = function (n, title, text) {
+    return '<td style="width:50%;vertical-align:top;padding:6px"><div class="e-box" style="height:100%;padding:14px;border-radius:14px;background:#F2F8F4;border:1px solid #D5E7DC">' +
+      '<div class="e-dot" style="width:30px;height:30px;border-radius:9px;background:' + GREEN + ';color:#fff;font:bold 14px/30px Arial,sans-serif;text-align:center;margin-bottom:8px">' + n + "</div>" +
+      '<div class="e-h" style="font-weight:bold;color:#111;font-size:15px;margin-bottom:4px">' + title + '</div><div class="e-muted" style="font-size:14px;line-height:1.5;color:#444">' + text + "</div></div></td>";
+  };
+  var tiles = [
+    ["Events", "Invitations to workshops, roundtables and talks, by email before anyone else."],
+    ["Projects", "Open problems with real data, like our Winter Projects. Members hear first when a new one opens."],
+    ["Startups and mentors", "Building a clean energy idea or startup? Tell us and we’ll connect you with mentors."],
+    ["Competitions", "Entering a clean energy competition or hackathon? We can help with guidance and spread the word."],
+    ["Bring a problem", "Have a real clean energy problem worth solving? Propose it and it could become a project."],
+    ["People", "Meet students, researchers, professionals and founders working on the same questions."]];
+  var grid = '<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:separate;margin:0 -6px">' +
+    [0, 2, 4].map(function (k) { return "<tr>" + tile(k + 1, tiles[k][0], tiles[k][1]) + tile(k + 2, tiles[k + 1][0], tiles[k + 1][1]) + "</tr>"; }).join("") + "</table>";
+  var ev = function (slug, title, when) {
+    return '<td style="width:50%;vertical-align:top;padding:6px"><a href="' + site + "/events/#" + slug + '" style="text-decoration:none;color:inherit;display:block">' +
+      '<img src="' + img + slug + '.jpg" width="260" alt="" style="display:block;width:100%;height:auto;border-radius:12px;border:0">' +
+      '<div class="e-label" style="font-size:12px;font-weight:bold;letter-spacing:.06em;text-transform:uppercase;color:' + GREEN + ';margin-top:8px">' + when + '</div><div class="e-h" style="font-size:14px;font-weight:bold;color:#111;line-height:1.35">' + title + "</div></a></td>";
+  };
+  var person = function (file, nm, role) {
+    return '<td style="text-align:center;vertical-align:top;padding:6px;width:33%"><img src="' + img + file + '.jpg" width="72" height="72" alt="" style="display:block;margin:0 auto 8px;width:72px;height:72px;border-radius:50%;border:0">' +
+      '<div class="e-h" style="font-size:14px;font-weight:bold;color:#111">' + nm + '</div><div class="e-muted" style="font-size:12px;color:#555;line-height:1.4">' + role + "</div></td>";
+  };
+  var inner = '<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;margin:0 0 20px;border-collapse:collapse"><tr><td style="border-radius:14px;overflow:hidden">' +
+      '<img src="' + img + 'community.jpg" width="544" alt="Clean Energy Forum community at an event at Plaksha University" style="display:block;width:100%;max-width:544px;height:auto;border:0;border-radius:14px 14px 0 0">' +
+      '<div style="padding:12px 16px;background:' + GREEN + ';border-radius:0 0 14px 14px;font-family:Arial,sans-serif"><span style="font-size:12px;font-weight:bold;letter-spacing:.08em;text-transform:uppercase;color:#D7EBDF">Member since ' + esc(since) + '</span></div></td></tr></table>' +
+    '<h1 class="e-h" style="margin:0 0 8px;font-size:25px;line-height:1.25;color:#111">Welcome to Clean Energy Forum, ' + esc(first(name)) + ".</h1>" +
+    p('<b>You’re now part of a community of students, researchers, professionals and founders working on clean energy, powered by the Indorama Ventures Center for Clean Energy.</b> Here’s what that means for you.') +
+    (roles || wants ? '<div class="e-box" style="margin:14px 0 4px;padding:12px 16px;border-radius:12px;background:#F7F6F2;font-size:14px">' + (roles ? '<b>You told us:</b> ' + esc(roles) : "") + (roles && wants ? "<br>" : "") + (wants ? "<b>Interested in:</b> " + esc(wants) : "") + "<br><span class=\"e-muted\" style=\"color:#666\">We’ll use this to send you what’s relevant, and nothing else.</span></div>" : "") +
+    section("What you can expect", grid) +
+    section("Recently at Clean Energy Forum", '<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:separate;margin:0 -6px"><tr>' +
+      ev("punjab-steel", "Punjab Steel Industry: Pathways to Sustainable Growth", "Workshop · Dec 2026") + ev("punjab-clean-air", "Punjab Clean Air: Unequally Shared", "Roundtable · Nov 2026") + "</tr></table>") +
+    section("How you’ll hear from us", list(["<b>Email</b>, to this address, only when there’s something worth your time: an event invite, a new project or an opportunity that fits you.",
+      wa ? '<b>WhatsApp:</b> <a class="e-link" href="' + esc(wa) + '" style="color:' + GREEN + '">join the community group</a> for quick updates.' : "<b>WhatsApp:</b> a community group is coming; we’ll send you the link.",
+      '<b>Online:</b> everything is on <a class="e-link" href="' + site + '" style="color:' + GREEN + '">cleanenergyforum.in</a>.'])) +
+    section("Who’s behind it", '<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%"><tr>' +
+      person("akanksha-parija", "Akanksha Parija", "Chair") + person("akshat-kothari", "Akshat Kothari", "Lead, Research &amp; Entrepreneurship") + person("akhil-goyal", "Akhil Goyal", "Program Manager, Indorama Ventures Center for Clean Energy") +
+      '</tr></table><p style="margin:8px 0 0;text-align:center;font-size:14px"><a class="e-link" href="' + site + '/leadership/" style="color:' + GREEN + '">Meet the whole team</a></p>') +
+    callout("box", "Talk to us anytime", p("Have a startup idea, a competition, a clean energy problem you want to work on, or just a question? We’d love to hear from you.") +
+      p('Email <a class="e-link" href="mailto:' + CONTACT + '" style="color:' + GREEN + '">' + CONTACT + '</a> or call or WhatsApp <a class="e-link" href="tel:' + PHONE.replace(/\s/g, "") + '" style="color:' + GREEN + '">' + PHONE + "</a>.")) +
+    '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:18px 0 0"><tr>' +
+      '<td style="padding:0 8px 8px 0">' + button(site + "/events/", "See events").replace('<table role="presentation" cellpadding="0" cellspacing="0" style="margin:22px 0">', '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0">') + "</td>" +
+      '<td style="padding:0 0 8px 0"><a class="e-link" href="' + site + '/join/?path=mentor&amp;help=problem" style="display:inline-block;padding:11px 20px;border:2px solid ' + GREEN + ';border-radius:999px;color:' + GREEN + ';font-weight:bold;font-size:15px;text-decoration:none">Propose a problem</a></td></tr></table>' +
+    '<p class="e-muted" style="margin:22px 0 0;font-size:12px;color:#888">You’re getting this because you joined Clean Energy Forum at cleanenergyforum.in. Don’t want our emails? Reply with “unsubscribe”.</p>';
+  sendMail(d.email, "Welcome to Clean Energy Forum, " + first(name) + "!", inner, site);
+}
+
 function testEmail() {
   var me = Session.getEffectiveUser().getEmail(), left = MailApp.getRemainingDailyQuota();
   MailApp.sendEmail(me, "Clean Energy Forum: test email", "Email works. Emails left today: " + left);
@@ -293,7 +347,8 @@ function handleRow(d) {
   if (app && d.defer) return { ok: true, id: app.id };   /* emails and the PDF follow in a second call ("after") */
   if (app) return afterApply(d, rowNo, sh, notes);
   alertTeam(ss, d, notes);
-  if (prop("AUTO_REPLY") === "on" && d.ack) sendAck(d.email, d.ack);
+  if (String(d.sheet) === "Members" && d.ack) memberWelcome(d);   /* community members always get the full welcome */
+  else if (prop("AUTO_REPLY") === "on" && d.ack) sendAck(d.email, d.ack);
   return { ok: true, id: "" };
 }
 
@@ -760,6 +815,7 @@ var DEFAULT_SETTINGS = [
   ["Clean air data folder link", ""],
   ["Signed agreements folder link", ""],
   ["Kick-off call link (optional)", ""],
+  ["Community WhatsApp link", ""],
   ["Website", "https://cleanenergyforum.in"]];
 var DEFAULT_TEMPLATES = [
   ["kickoff", "Your data is ready: {problem} ({id})",
