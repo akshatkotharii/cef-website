@@ -215,7 +215,7 @@ function memberWelcome(d) {
     ["Competitions", "Entering a clean energy competition or hackathon? We can help with guidance and spread the word."],
     ["Bring a problem", "Have a real clean energy problem worth solving? Propose it and it could become a project."],
     ["People", "Meet students, researchers, professionals and founders working on the same questions."]];
-  var grid = '<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:separate;margin:0 -6px">' +
+  var grid = '<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:separate">' +
     [0, 2, 4].map(function (k) { return "<tr>" + tile(k + 1, tiles[k][0], tiles[k][1]) + tile(k + 2, tiles[k + 1][0], tiles[k + 1][1]) + "</tr>"; }).join("") + "</table>";
   var ev = function (slug, title, when) {
     return '<td style="width:50%;vertical-align:top;padding:6px"><a href="' + site + "/events/#" + slug + '" style="text-decoration:none;color:inherit;display:block">' +
@@ -248,6 +248,48 @@ function memberWelcome(d) {
       '<td style="padding:0 0 8px 0"><a class="e-link" href="' + site + '/join/?path=mentor&amp;help=problem" style="display:inline-block;padding:11px 20px;border:2px solid ' + GREEN + ';border-radius:999px;color:' + GREEN + ';font-weight:bold;font-size:15px;text-decoration:none">Propose a problem</a></td></tr></table>' +
     '<p class="e-muted" style="margin:22px 0 0;font-size:12px;color:#888">You’re getting this because you joined Clean Energy Forum at cleanenergyforum.in. Don’t want our emails? Reply with “unsubscribe”.</p>';
   sendMail(d.email, "Welcome to Clean Energy Forum, " + first(name) + "!", inner, site);
+}
+
+/* ───────────── the kick-off email (28 Dec): exactly what to do, step by step ───────────── */
+var KIT = {
+  "Cool roofs": {
+    week1: ["Open the data and read the columns: each row is one site, with its location (latitude and longitude), plot area and built-up area.", "Put 5 sites on a map (Google Earth Engine or any map tool) and look at them from above.", "Download the building outlines around those 5 points from Google Open Buildings."],
+    week2: ["Add up the roof area of the buildings on each plot and compare it with the plot and built-up area in the data.", "Make a map image of the 5 sites with their outlines, and a Google Sheet of the numbers.", "Write your 1 to 2 page progress PDF and hand in the milestone."],
+    tools: [["Google Open Buildings", "building outlines for India", "https://sites.research.google/open-buildings/"], ["Google Earth Engine", "satellite analysis in your browser", "https://earthengine.google.com/"], ["Copernicus Browser", "free Sentinel-2 images (for albedo later)", "https://browser.dataspace.copernicus.eu/"], ["Esri Wayback", "sharp imagery to check results by eye", "https://livingatlas.arcgis.com/wayback/"]],
+    starter: "Ask an AI tool: “Explain building footprints and albedo simply, then help me write Python to load a CSV of latitude and longitude points and plot them on a map.” Then go step by step."},
+  "Clean air": {
+    week1: ["Open the data: indoor sensor readings every 15 minutes from homes in Delhi and Mohali (AQI, PM2.5, CO₂ and more).", "Load one home’s file in Google Colab and plot PM2.5 and CO₂ over a day. When do they jump?", "Make a Telegram bot with BotFather and get it to reply “hello”."],
+    week2: ["Compare Delhi and Mohali homes and write 3 findings, one line each, with a chart for each.", "Turn each finding into a short message with one clear action, and make the bot send one of them.", "Write your 1 to 2 page progress PDF and hand in the milestone."],
+    tools: [["Google Colab", "free Python in your browser", "https://colab.research.google.com/"], ["Telegram BotFather", "create a bot in minutes", "https://core.telegram.org/bots/tutorial"], ["World Air Quality Index API", "live outdoor AQI, free token", "https://aqicn.org/data-platform/token/"]],
+    starter: "Ask an AI tool: “Help me load a CSV of indoor air readings in Google Colab with pandas and plot PM2.5 and CO2 over time.” Then: “Help me build a simple Telegram bot in Python that replies to messages.”"}};
+function kickoffEmail(m, a, problem, site, set, team) {
+  var k = KIT[problem] || KIT["Clean air"], id = a.g("Application ID"), link = site + "/team/#" + id + "." + a.g("Team key");
+  var data = set[dataKey(problem + " applications")] || "", page = a.g("Project page") || site + "/research/", call = set["Kick-off call link (optional)"] || "";
+  var stepRow = function (n, title, body) {
+    return '<tr><td style="width:40px;vertical-align:top;padding:0 0 16px"><div class="e-dot" style="width:30px;height:30px;border-radius:50%;background:' + GREEN + ';color:#fff;font:bold 14px/30px Arial,sans-serif;text-align:center">' + n + "</div></td>" +
+      '<td style="vertical-align:top;padding:3px 0 16px 6px"><div class="e-h" style="font-size:16px;font-weight:bold;color:#111;margin-bottom:4px">' + title + '</div><div style="font-size:15px;line-height:1.55">' + body + "</div></td></tr>";
+  };
+  var weekBox = function (label, items, colour) {
+    return '<td style="width:50%;vertical-align:top;padding:6px"><div class="e-box" style="height:100%;padding:14px;border-radius:14px;background:#F2F8F4;border:1px solid #D5E7DC">' +
+      '<div class="e-label" style="font-size:12px;font-weight:bold;letter-spacing:.08em;text-transform:uppercase;color:' + colour + ';margin-bottom:6px">' + label + "</div>" + list(items.map(esc)) + "</div></td>";
+  };
+  var tools = k.tools.map(function (t) { return '<a class="e-link" href="' + t[2] + '" style="color:' + GREEN + ';font-weight:bold">' + esc(t[0]) + "</a>: " + esc(t[1]); });
+  var inner = banner(problem, site) +
+    '<h1 class="e-h" style="margin:0 0 6px;font-size:24px;line-height:1.25;color:#111">It’s kick-off, ' + esc(first(m.name)) + ". Here’s exactly what to do.</h1>" +
+    p("Your data is ready and the four weeks start today. If you’re not sure where to begin, follow the steps below in order. You don’t need to know everything before you start: you’ll learn as you go.") +
+    section("Start here: your first 30 minutes", '<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%">' +
+      stepRow(1, "Open your team page", 'Everything for your project is there: your team, the data button and the hand-in forms. Bookmark it.' + button(link, "Open your team page")) +
+      stepRow(2, "Open the data", 'Press <b>Open the data</b> on your team page' + (data ? ' or use <a class="e-link" href="' + esc(data) + '" style="color:' + GREEN + '">this link</a>' : "") + '. It’s confidential: use it only for this project and don’t share it.') +
+      stepRow(3, "Read the starter kit", 'On your <a class="e-link" href="' + esc(page) + '#kit" style="color:' + GREEN + '">problem page</a>, open <b>Starter kit</b>: key ideas, free tools, first steps and what’s in the data.') +
+      stepRow(4, "Plan with your team", (team.mates.length ? "Have a 15-minute call with your teammates, split the steps below between you, and agree when you’ll check in with each other." : "Block a few hours this week in your calendar and pick the first two steps below.")) +
+      "</table>") +
+    section("Your first two weeks", '<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:separate"><tr>' + weekBox("Week 1 · explore", k.week1, GREEN) + weekBox("Week 2 · build and hand in", k.week2, "#B3261E") + "</tr></table>") +
+    callout("warn", "Week 2 milestone: due 10 January, 11:59 pm IST", list((MILESTONE[problem] || []).map(esc)) + '<p style="margin:8px 0 0">It’s required. Teams that don’t hand it in are dropped automatically. Hand it in on your team page.</p>') +
+    section("Free tools you’ll use", list(tools)) +
+    section("Stuck? Use AI the right way", p(esc(k.starter)) + p("<b>Never paste or upload the data itself into an AI tool.</b> Describe it instead: the column names and what you want to do.")) +
+    (call ? section("Kick-off call", '<a class="e-link" href="' + esc(call) + '" style="color:' + GREEN + ';font-weight:bold">Join the kick-off call</a>') : "") +
+    contactBlock();
+  return sendMail(m.email, "Your data is ready: here’s exactly what to do (" + problem + ", " + id + ")", inner, site);
 }
 
 function testEmail() {
@@ -793,12 +835,8 @@ function giveDataAccess() {
       if (a.g("Status") !== "Accepted" || a.g("Data access")) return;
       var ok = people.filter(function (m) { return grant(folder, m.email); }).length;
       if (ok) { cell.setValue("Given " + stamp() + (ok < people.length ? " (" + (people.length - ok) + " failed, see Email problems)" : "")); done++;
-        if (kt && String(a.g("Emails sent")).indexOf("kick-off") < 0) people.forEach(function (m) {
-          var vars = { first: first(m.name), name: m.name, email: m.email, problem: sh.getName().replace(/ applications$/, ""), id: a.g("Application ID"),
-            team_link: site + "/team/#" + a.g("Application ID") + "." + a.g("Team key"), problem_page: a.g("Project page") || site + "/research/", site: site,
-            call: set["Kick-off call link (optional)"] ? "\nKick-off call: " + set["Kick-off call link (optional)"] + "\n" : "" };
-          var fill = function (s) { return String(s).replace(/\{(\w+)\}/g, function (mm, k) { return vars[k] != null ? vars[k] : mm; }); };
-          if (sendMail(m.email, fill(kt.subject), esc(fill(kt.body)).replace(/\n/g, "<br>").replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" style="color:' + GREEN + '">$1</a>'), site)) mailed++;
+        if (String(a.g("Emails sent")).indexOf("kick-off") < 0) people.forEach(function (m) {
+          if (kickoffEmail(m, a, sh.getName().replace(/ applications$/, ""), site, set, teamOf(a))) mailed++;
         });
         logEmail(sh, i + 2, "kick-off");
       }
